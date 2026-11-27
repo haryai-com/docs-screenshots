@@ -1,0 +1,28 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i playwright-core@1
+      - name: Download apps
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download -R glanderness/BeefTV -p '*-windows-amd64.zip' -D dl
+          gh release download -R farion1231/cc-switch -p '*-Windows-Portable.zip' -D dl
+          mkdir -p apps/beeftv apps/ccswitch
+          unzip -q dl/BeefTV-*.zip -d apps/beeftv
+          unzip -q dl/CC-Switch-*.zip -d apps/ccswitch
+          find apps -iname '*.exe'
+      - name: Probe
+        shell: bash
+        run: |
+          node scripts/probe.mjs beeftv "$(find apps/beeftv -iname '*.exe' | grep -iv -e unins -e ffmpeg | head -1)"
+          node scripts/probe.mjs ccswitch "$(find apps/ccswitch -iname '*.exe' | head -1)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: out }
