@@ -30,6 +30,7 @@ for (let i = 0; i < 90 && !version; i++) {
   version = await fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.json()).catch(() => undefined);
 }
 console.log(name, "cdp:", version ? version.Browser : "none after 90 s");
+if (!version) try { console.log(execFileSync("netstat", ["-ano", "-p", "TCP"]).toString().split("\n").filter((l) => l.includes("LISTENING") && l.includes("127.0.0.1")).join("\n")); } catch {}
 await new Promise((r) => setTimeout(r, 8000));
 try { desktop(`${process.cwd()}\\${out}\\desktop.png`); } catch (e) { console.log("desktop shot failed", e.message); }
 if (version) {
