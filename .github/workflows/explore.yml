@@ -41,6 +41,7 @@ jobs:
           for i in $(seq 1 60); do curl -s 127.0.0.1:9222/json/version >/dev/null && echo cdp up && break; sleep 2; done
           for i in $(seq 1 60); do grep -q 'https://[a-z0-9-]*\.trycloudflare\.com' tunnel.log && break; sleep 2; done
           mkdir -p tunnel && grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' tunnel.log | head -1 | openssl enc -aes-256-cbc -pbkdf2 -pass env:TUNNEL_PASS -out tunnel/url.enc
+          { tasklist | grep -iE 'beeftv|cc-switch|cloudflared|msedgewebview' ; netstat -ano | grep 9222; curl -s 127.0.0.1:9222/json/version; cat tunnel.log; } > tunnel/diag.txt 2>&1 || true
         env: { MSYS_NO_PATHCONV: "1", TUNNEL_PASS: "${{ secrets.TUNNEL_PASS }}" }
       # The tunnel address, encrypted: open it with the pass in
       # ~/.config/haryai/docs-screenshots-tunnel.pass.
