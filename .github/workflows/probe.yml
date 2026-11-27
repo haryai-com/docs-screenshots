@@ -20,6 +20,7 @@ jobs:
           find apps -iname '*.exe'
       - name: Probe
         shell: bash
+        env: { MSYS_NO_PATHCONV: "1" }
         run: |
           for exe in BeefTV.exe cc-switch.exe CC-Switch.exe; do reg add "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v "$exe" /t REG_SZ /d "--remote-debugging-port=9222" /f; reg add "HKCU\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v "$exe" /t REG_SZ /d "--remote-debugging-port=9222" /f; done
           ls apps/ccswitch
