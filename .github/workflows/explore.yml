@@ -24,12 +24,19 @@ jobs:
           curl -sL -o cloudflared.exe https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe
       - name: Start
         shell: bash
-        env: { MSYS_NO_PATHCONV: "1" }
         run: |
           for exe in BeefTV.exe cc-switch.exe; do reg add "HKCU\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v "$exe" /t REG_SZ /d "--remote-debugging-port=9222 --remote-allow-origins=*" /f; done
           powershell -NoProfile -Command "(New-Object -ComObject Shell.Application).MinimizeAll()"
           if [ "${{ inputs.app }}" = ccswitch ]; then exe=apps/ccswitch/cc-switch.exe; else exe=apps/beeftv/BeefTV.exe; fi
           powershell -NoProfile -Command "Start-Process '$exe'"
           (./cloudflared.exe tunnel --no-autoupdate --url http://127.0.0.1:9222 --http-host-header 127.0.0.1:9222 > tunnel.log 2>&1 &)
-          for i in $(seq 1 60); do grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' tunnel.log && break; sleep 2; done
-          sleep $(( ${{ inputs.minutes }} * 60 ))
+          for i in $(seq 1 60); do grep -q 'https://[a-z0-9-]*\.trycloudflare\.com' tunnel.log && break; sleep 2; done
+          mkdir -p tunnel && grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' tunnel.log | head -1 | openssl enc -aes-256-cbc -pbkdf2 -pass env:TUNNEL_PASS -out tunnel/url.enc
+        env: { MSYS_NO_PATHCONV: "1", TUNNEL_PASS: "${{ secrets.TUNNEL_PASS }}" }
+      # The tunnel address, encrypted: open it with the pass in
+      # ~/.config/haryai/docs-screenshots-tunnel.pass.
+      - uses: actions/upload-artifact@v4
+        with: { name: tunnel, path: tunnel }
+      - name: Stay up
+        shell: bash
+        run: sleep $(( ${{ inputs.minutes }} * 60 ))
