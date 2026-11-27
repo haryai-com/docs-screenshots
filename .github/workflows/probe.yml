@@ -21,7 +21,8 @@ jobs:
       - name: Probe
         shell: bash
         run: |
-          node scripts/probe.mjs beeftv "$(find apps/beeftv -iname '*.exe' | grep -iv -e unins -e ffmpeg | head -1)"
+          powershell -NoProfile -Command "(New-Object -ComObject Shell.Application).MinimizeAll()"
+          node scripts/probe.mjs beeftv "apps/beeftv/BeefTV.exe"
           node scripts/probe.mjs ccswitch "$(find apps/ccswitch -iname '*.exe' | head -1)"
       - uses: actions/upload-artifact@v4
         if: always()
