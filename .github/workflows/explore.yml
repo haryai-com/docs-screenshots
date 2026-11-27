@@ -1,0 +1,35 @@
+name: explore
+# Keeps a Windows desktop with an app open and its WebView2 DevTools
+# reachable through a quick tunnel, to find the steps by hand before
+# writing them into a script.
+on:
+  workflow_dispatch:
+    inputs:
+      app: { description: "beeftv or ccswitch", default: beeftv }
+      minutes: { description: "how long to stay up", default: "60" }
+jobs:
+  explore:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - name: Download
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download -R glanderness/BeefTV -p '*-windows-amd64.zip' -D dl
+          gh release download -R farion1231/cc-switch -p '*-Windows-Portable.zip' -D dl
+          mkdir -p apps/beeftv apps/ccswitch
+          unzip -q dl/BeefTV-*.zip -d apps/beeftv
+          unzip -q dl/CC-Switch-*.zip -d apps/ccswitch
+          curl -sL -o cloudflared.exe https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe
+      - name: Start
+        shell: bash
+        env: { MSYS_NO_PATHCONV: "1" }
+        run: |
+          for exe in BeefTV.exe cc-switch.exe; do reg add "HKCU\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v "$exe" /t REG_SZ /d "--remote-debugging-port=9222 --remote-allow-origins=*" /f; done
+          powershell -NoProfile -Command "(New-Object -ComObject Shell.Application).MinimizeAll()"
+          if [ "${{ inputs.app }}" = ccswitch ]; then exe=apps/ccswitch/cc-switch.exe; else exe=apps/beeftv/BeefTV.exe; fi
+          powershell -NoProfile -Command "Start-Process '$exe'"
+          (./cloudflared.exe tunnel --no-autoupdate --url http://127.0.0.1:9222 --http-host-header 127.0.0.1:9222 > tunnel.log 2>&1 &)
+          for i in $(seq 1 60); do grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' tunnel.log && break; sleep 2; done
+          sleep $(( ${{ inputs.minutes }} * 60 ))
