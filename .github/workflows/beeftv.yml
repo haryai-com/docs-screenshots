@@ -1,0 +1,27 @@
+name: beeftv
+# Marked screenshots of HaryAI in BeefTV on Windows (scripts/beeftv.mjs);
+# nothing is generated. The artifact holds out/beeftv/*.png.
+on: workflow_dispatch
+jobs:
+  shots:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i playwright-core@1
+      - name: BeefTV
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}", MSYS_NO_PATHCONV: "1" }
+        run: |
+          gh release download -R glanderness/BeefTV -p '*-windows-amd64.zip' -D dl
+          mkdir -p apps/beeftv && unzip -q dl/BeefTV-*.zip -d apps/beeftv
+          for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v BeefTV.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
+          powershell -NoProfile -Command "(New-Object -ComObject Shell.Application).MinimizeAll()"
+      - name: Shots
+        shell: bash
+        env: { HARYAI_KEY: "${{ secrets.HARYAI_KEY }}" }
+        run: node scripts/beeftv.mjs apps/beeftv/BeefTV.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: beeftv, path: out }

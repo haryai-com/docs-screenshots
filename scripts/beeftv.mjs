@@ -1,0 +1,135 @@
+// BeefTV on Windows, from a fresh install to HaryAI's models in a video node,
+// one marked screenshot per step (out/beeftv/NN-name.png). Nothing is
+// generated, so a run costs nothing.
+//
+//   node scripts/beeftv.mjs <BeefTV.exe>
+//
+// HARYAI_KEY: a HaryAI key (the repo secret, a demo account in the retail
+// group). The WebView2 debugging port is opened by the policy key the
+// workflow sets.
+import { spawn, execFileSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright-core";
+import { shot } from "./mark.mjs";
+
+const exe = process.argv[2];
+const KEY = process.env.HARYAI_KEY;
+if (!exe || !KEY) throw new Error("usage: HARYAI_KEY=… node scripts/beeftv.mjs <BeefTV.exe>");
+const OUT = "out/beeftv";
+mkdirSync(OUT, { recursive: true });
+
+const app = spawn(exe, [], { detached: true, stdio: "ignore" });
+app.unref();
+let version;
+for (let i = 0; i < 90 && !version; i++) {
+  await new Promise((r) => setTimeout(r, 1000));
+  version = await fetch("http://127.0.0.1:9222/json/version").then((r) => r.json()).catch(() => undefined);
+}
+if (!version) throw new Error("BeefTV's DevTools port never opened");
+const browser = await chromium.connectOverCDP("http://127.0.0.1:9222");
+const page = browser.contexts()[0].pages()[0];
+const cdp = await page.context().newCDPSession(page);
+await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });
+await page.waitForTimeout(4000);
+
+let n = 0;
+const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
+const wait = (ms = 1000) => page.waitForTimeout(ms);
+const dialog = () => page.locator("[role=dialog]").last();
+/** The clickable row around a sidebar entry. */
+const nav = (label) => page.locator(".app-workspace-nav-title", { hasText: label }).first().locator("xpath=ancestor::*[self::a or self::button or @role='button'][1]");
+/** The element whose text is `text` and whose card (some ancestor) holds `card`. */
+async function inCard(text, card, not) {
+  const all = page.getByText(text, { exact: true });
+  for (let i = 0, c = await all.count(); i < c; i++) {
+    const ok = await all.nth(i).evaluate((el, [card, not]) => {
+      for (let p = el, k = 0; p && k < 8; p = p.parentElement, k++) if (p.innerText.includes(card) && !(not && p.innerText.includes(not))) return true;
+      return false;
+    }, [card, not]);
+    if (ok) return all.nth(i);
+  }
+  throw new Error(`no "${text}" in a card with "${card}"`);
+}
+
+/** The button around a label, so the box frames the whole button. */
+async function btn(loc) {
+  const b = loc.locator("xpath=ancestor-or-self::*[self::button or @role='button'][1]");
+  return (await b.count()) ? b.first() : loc;
+}
+
+// First start: a guide offers itself; later.
+await page.getByRole("button", { name: "稍 后" }).click({ timeout: 8000 }).catch(() => {});
+await wait();
+if (!(await nav("插件").isVisible())) await page.getByRole("button", { name: "展开侧栏" }).first().click();
+await wait(600);
+
+// 1. Plugins, Install.
+await nav("插件").click();
+await wait(1500);
+const install = await btn(page.getByText("安装", { exact: true }).first());
+await shot(page, file("插件页"), [nav("插件"), install]);
+
+// 2. The npm package name, Next.
+await install.click();
+await wait();
+await dialog().getByRole("textbox").fill("beeftv-plugin-haryai");
+await shot(page, file("填包名"), [dialog().getByRole("textbox"), dialog().getByRole("button", { name: /下一步/ })]);
+
+// 3. The risk checkbox, then Confirm.
+await dialog().getByRole("button", { name: /下一步/ }).click();
+await dialog().getByText("我了解风险，确认安装").waitFor({ timeout: 60000 });
+await dialog().getByText("我了解风险，确认安装").click();
+await shot(page, file("确认安装"), [dialog().getByText("我了解风险，确认安装"), dialog().getByRole("button", { name: /确认安装/ })]);
+
+// 4. Installed: HaryAI's Settings.
+await dialog().getByRole("button", { name: /确认安装/ }).click();
+await page.getByText("HaryAI", { exact: true }).first().waitFor({ timeout: 120000 });
+await wait(1500);
+const settings = await btn(await inCard("设置", "HaryAI", "无限星河"));
+await shot(page, file("已安装"), [settings]);
+
+// 5. The key, Save and sync.
+await settings.click();
+await wait(1200);
+const keyInput = dialog().locator("input").first();
+await keyInput.fill(KEY);
+const sync = dialog().getByRole("button", { name: /保存并同步模型/ });
+await shot(page, file("填key"), [keyInput, sync]);
+
+// 6. Synced.
+await sync.click();
+const synced = dialog().getByText(/已同步/);
+await synced.waitFor({ timeout: 60000 });
+await shot(page, file("已同步"), [synced]);
+
+// 7. A video node: its model is HaryAI's.
+await page.keyboard.press("Escape");
+await wait(600);
+await nav("首页").click();
+await wait(1000);
+await page.getByText("视频生成", { exact: true }).first().click();
+await wait(3000);
+const model = page.getByText(/^Seedance 2\.5/).last();
+await shot(page, file("视频节点"), [model]);
+
+// 8. Seedance 2.5's settings: the draft switch (样片预览).
+const settingsChip = page.getByText(/^\d+P · /).last();
+await settingsChip.click();
+await wait(800);
+const draftRow = page.getByText("样片预览 (480P)", { exact: true }).last();
+await shot(page, file("样片预览"), [draftRow]);
+await page.keyboard.press("Escape");
+await wait(600);
+
+// 9. Model configuration: HaryAI's channel, Fetch models (for manual setups
+// and model updates).
+if (!(await nav("模型配置").isVisible())) await page.getByRole("button", { name: "展开侧栏" }).first().click();
+await nav("模型配置").click();
+await wait(2000);
+const fetchModels = await btn(await inCard("拉取模型", "HaryAI", "BeefTV 官方算力"));
+await shot(page, file("模型配置"), [fetchModels]);
+
+await browser.close().catch(() => {});
+try { execFileSync("taskkill", ["/F", "/T", "/PID", String(app.pid)], { stdio: "ignore" }); } catch {}
+console.log(`${n} screenshots in ${OUT}`);
+process.exit(0);
