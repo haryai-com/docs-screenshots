@@ -22,7 +22,8 @@ const T = {
   title: zh ? "确认导入供应商" : "Confirm Import Provider",
   import: zh ? /^导入$/ : /^Import$/,
   inUse: zh ? "使用中" : "In use",
-  routing: zh ? /^路由$/ : /^Routing$/,
+  // The tab's icon reads as a few characters before its name.
+  routing: zh ? /(^|\s)路由$/ : /(^|\s)Routing$/,
   start: zh ? "开始路由" : "Start routing",
   routeTo: zh ? "路由到" : "Route to",
   routed: zh ? "路由中" : "Routing",
@@ -83,7 +84,7 @@ async function importLink(link, mark, switchAfter = true) {
   }
   if (mark) {
     const title = await find(T.title);
-    shot(file(mark), [toggle, importButton], grow(around(title, importButton, toggle), 40));
+    shot(file(mark), [toggle, importButton], grow(around(title, importButton, toggle), 20));
   }
   click(importButton);
   await sleep(3000);
