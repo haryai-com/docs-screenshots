@@ -20,6 +20,8 @@ jobs:
         run: |
           gh release download -R farion1231/cc-switch -p '*-Windows-Portable.zip' -D dl
           mkdir -p apps/ccswitch && unzip -q dl/CC-Switch-*.zip -d apps/ccswitch
+          # No Claude Desktop on the runner: give CC Switch its config folder.
+          mkdir -p "$APPDATA/Claude" && echo '{}' > "$APPDATA/Claude/claude_desktop_config.json"
           for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v cc-switch.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
       - name: Shots
         shell: bash
