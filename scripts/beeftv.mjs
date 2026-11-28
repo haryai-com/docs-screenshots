@@ -80,7 +80,7 @@ await sidebar();
 await nav("插件").click();
 await wait(1500);
 const install = page.locator("button.collection-header-create").first();
-await shot(page, file("插件页"), [nav("插件"), install]);
+await shot(page, file("插件页"), [install]);
 
 // 2. The npm package name, Next.
 await install.click();
