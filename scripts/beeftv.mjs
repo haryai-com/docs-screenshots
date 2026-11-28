@@ -36,8 +36,14 @@ let n = 0;
 const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
 const wait = (ms = 1000) => page.waitForTimeout(ms);
 const dialog = () => page.locator("[role=dialog]").last();
-/** The clickable row around a sidebar entry. */
-const nav = (label) => page.locator(".app-workspace-nav-title", { hasText: label }).first().locator("xpath=ancestor::*[self::a or self::button or @role='button'][1]");
+/** A sidebar entry's row. */
+const nav = (label) => page.locator(".app-workspace-nav-title", { hasText: label }).first().locator("xpath=..");
+/** The sidebar collapses on narrow windows; open it. */
+async function sidebar() {
+  if (await page.locator(".app-workspace-nav-title", { hasText: "插件" }).first().isVisible()) return;
+  await page.getByRole("button", { name: "展开侧栏" }).first().click();
+  await wait(800);
+}
 /** The element whose text is `text` and whose card (some ancestor) holds `card`. */
 async function inCard(text, card, not) {
   const all = page.getByText(text, { exact: true });
@@ -60,13 +66,12 @@ async function btn(loc) {
 // First start: a guide offers itself; later.
 await page.getByRole("button", { name: "稍 后" }).click({ timeout: 8000 }).catch(() => {});
 await wait();
-if (!(await nav("插件").isVisible())) await page.getByRole("button", { name: "展开侧栏" }).first().click();
-await wait(600);
+await sidebar();
 
 // 1. Plugins, Install.
 await nav("插件").click();
 await wait(1500);
-const install = await btn(page.getByText("安装", { exact: true }).first());
+const install = page.getByText("安装", { exact: true }).first();
 await shot(page, file("插件页"), [nav("插件"), install]);
 
 // 2. The npm package name, Next.
@@ -105,6 +110,7 @@ await shot(page, file("已同步"), [synced]);
 // 7. A video node: its model is HaryAI's.
 await page.keyboard.press("Escape");
 await wait(600);
+await sidebar();
 await nav("首页").click();
 await wait(1000);
 await page.getByText("视频生成", { exact: true }).first().click();
@@ -123,7 +129,7 @@ await wait(600);
 
 // 9. Model configuration: HaryAI's channel, Fetch models (for manual setups
 // and model updates).
-if (!(await nav("模型配置").isVisible())) await page.getByRole("button", { name: "展开侧栏" }).first().click();
+await sidebar();
 await nav("模型配置").click();
 await wait(2000);
 const fetchModels = await btn(await inCard("拉取模型", "HaryAI", "BeefTV 官方算力"));
