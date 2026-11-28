@@ -79,6 +79,11 @@ async function importLink(link, mark) {
   if (mark) await shot(page, file(mark), [toggle, importButton], { crop: dialog() });
   await importButton.click();
   await wait(3000);
+  if (await dialog().isVisible().catch(() => false)) {
+    await page.screenshot({ path: `${OUT}/debug-import-${n}.png` });
+    const toasts = await page.evaluate(() => [...document.querySelectorAll("[data-sonner-toast],[role=status],[role=alert],li[data-type]")].map((t) => t.innerText).join(" | "));
+    throw new Error(`the import dialog stayed open: ${toasts}`);
+  }
 }
 
 /** The app's page in the sidebar, with HaryAI's card (in use) marked, cut
