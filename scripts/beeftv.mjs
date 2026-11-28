@@ -29,7 +29,7 @@ if (!version) throw new Error("BeefTV's DevTools port never opened");
 const browser = await chromium.connectOverCDP("http://127.0.0.1:9222");
 const page = browser.contexts()[0].pages()[0];
 const cdp = await page.context().newCDPSession(page);
-await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });
+await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 2, mobile: false });
 await page.waitForTimeout(4000);
 
 let n = 0;
@@ -40,9 +40,10 @@ const dialog = () => page.locator("[role=dialog]").last();
 const nav = (label) => page.locator(".app-workspace-nav-title", { hasText: label }).first().locator("xpath=..");
 /** The sidebar collapses on narrow windows; open it. */
 async function sidebar() {
-  if (await page.locator(".app-workspace-nav-title", { hasText: "插件" }).first().isVisible()) return;
-  await page.getByRole("button", { name: "展开侧栏" }).first().click();
-  await wait(800);
+  const expand = page.getByRole("button", { name: "展开侧栏" });
+  for (let i = 0, c = await expand.count(); i < c; i++) {
+    if (await expand.nth(i).isVisible()) { await expand.nth(i).click(); await wait(800); return; }
+  }
 }
 /** The element whose text is `text` and whose card (some ancestor) holds `card`. */
 async function inCard(text, card, not) {
@@ -71,7 +72,7 @@ await sidebar();
 // 1. Plugins, Install.
 await nav("插件").click();
 await wait(1500);
-const install = page.getByText("安装", { exact: true }).first();
+const install = page.getByRole("button", { name: "安装", exact: true }).first();
 await shot(page, file("插件页"), [nav("插件"), install]);
 
 // 2. The npm package name, Next.
@@ -107,9 +108,17 @@ const synced = dialog().getByText(/已同步/);
 await synced.waitFor({ timeout: 60000 });
 await shot(page, file("已同步"), [synced]);
 
-// 7. A video node: its model is HaryAI's.
+// 7. Model configuration: HaryAI's channel, Fetch models (for manual setups
+// and model updates).
 await page.keyboard.press("Escape");
 await wait(600);
+await sidebar();
+await nav("模型配置").click();
+await wait(2000);
+const fetchModels = await btn(await inCard("拉取模型", "HaryAI", "BeefTV 官方算力"));
+await shot(page, file("模型配置"), [fetchModels]);
+
+// 8. A video node: its model is HaryAI's.
 await sidebar();
 await nav("首页").click();
 await wait(1000);
@@ -118,7 +127,7 @@ await wait(3000);
 const model = page.getByText(/^Seedance 2\.5/).last();
 await shot(page, file("视频节点"), [model]);
 
-// 8. Seedance 2.5's settings: the draft switch (样片预览).
+// 9. Seedance 2.5's settings: the draft switch (样片预览).
 const settingsChip = page.getByText(/^\d+P · /).last();
 await settingsChip.click();
 await wait(800);
@@ -126,14 +135,6 @@ const draftRow = page.getByText("样片预览 (480P)", { exact: true }).last();
 await shot(page, file("样片预览"), [draftRow]);
 await page.keyboard.press("Escape");
 await wait(600);
-
-// 9. Model configuration: HaryAI's channel, Fetch models (for manual setups
-// and model updates).
-await sidebar();
-await nav("模型配置").click();
-await wait(2000);
-const fetchModels = await btn(await inCard("拉取模型", "HaryAI", "BeefTV 官方算力"));
-await shot(page, file("模型配置"), [fetchModels]);
 
 await browser.close().catch(() => {});
 try { execFileSync("taskkill", ["/F", "/T", "/PID", String(app.pid)], { stdio: "ignore" }); } catch {}
