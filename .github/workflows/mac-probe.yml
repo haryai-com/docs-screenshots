@@ -36,8 +36,9 @@ jobs:
           osascript -e 'tell application "System Events" to tell (first process whose name contains "CC") to get entire contents of window 1' > out/ax.txt 2>&1 || true
           cliclick c:678,516 || true
           sleep 2
-          osascript -l JavaScript scripts/mac/ax.js cc-switch "Add Provider" "Codex" "Settings" "Routing" > out/find.json 2>&1 || true
-          cat out/find.json | head -c 2500
+          screencapture -x out/ocr-src.png
+          swift scripts/mac/ocr.swift out/ocr-src.png > out/ocr.json 2> out/ocr.err || true
+          head -c 3000 out/ocr.json; cat out/ocr.err | head -5
           screencapture -x out/after-click.png || true
           cp display-list.txt out/ || true
           head -c 3000 out/ax.txt; cat out/window.txt out/processes.txt out/click.txt
