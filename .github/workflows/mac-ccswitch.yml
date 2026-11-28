@@ -22,18 +22,23 @@ jobs:
           defaults write -g AppleLocale zh_CN
           killall CoreServicesUIAgent cfprefsd 2>/dev/null || true
       - name: Download and open, as a browser download
+        timeout-minutes: 8
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release download -R farion1231/cc-switch -p '*-macOS.zip' -D dl
-          mkdir -p apps && ditto -x -k dl/*.zip apps
+          t() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          echo "$(date +%T) download"; gh release download -R farion1231/cc-switch -p '*-macOS.zip' -D dl
+          echo "$(date +%T) unzip"; mkdir -p apps && ditto -x -k dl/*.zip apps
           # What a browser marks a download with: Gatekeeper checks it on first open.
           xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" apps/*.app
           mkdir -p out/ccswitch-mac/${{ matrix.lang }}
-          open apps/*.app
+          echo "$(date +%T) open"; t 60 open apps/*.app || echo "open: $?"
           sleep 8
-          screencapture -x out/ccswitch-mac/${{ matrix.lang }}/00-first-open.png
-          swiftc -O scripts/mac/ocr.swift -o ocr && ./ocr out/ccswitch-mac/${{ matrix.lang }}/00-first-open.png | head -c 1500
+          echo "$(date +%T) capture"; t 30 screencapture -x out/ccswitch-mac/${{ matrix.lang }}/00-first-open.png || echo "capture: $?"
+          echo "$(date +%T) ocr build"; t 300 swiftc -O scripts/mac/ocr.swift -o ocr || echo "swiftc: $?"
+          echo "$(date +%T) ocr"; t 60 ./ocr out/ccswitch-mac/${{ matrix.lang }}/00-first-open.png | head -c 1500 || true
+          echo "$(date +%T) done"
       - name: Shots
+        timeout-minutes: 15
         env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}" }
         run: node scripts/mac/ccswitch.mjs ${{ matrix.lang }}
       - uses: actions/upload-artifact@v4
