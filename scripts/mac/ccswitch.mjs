@@ -63,14 +63,24 @@ if (zh && (await find("Settings", { wait: 2000 }).then(() => true, () => false))
 /** The import dialog for a link: sets "switch after import", imports. */
 async function importLink(link, mark, switchAfter = true) {
   execFileSync("open", [link]);
-  const label = await find(T.switchAfter, { wait: 30000 });
+  await find(T.switchAfter, { wait: 30000 });
   await sleep(800);
-  const importButton = button(await find(T.import, { last: true }));
-  // The switch sits at the right end of its label's row, under the button's right edge.
-  const toggle = { x: importButton.x + importButton.width - 46, y: label.y + label.height / 2 - 11, width: 34, height: 22 };
-  const [r, g] = colourAt(read().file, toggle.x + toggle.width / 2, toggle.y + toggle.height / 2);
-  const on = r > 200 && g < 170;
-  if (on !== switchAfter) { click(toggle); await sleep(600); }
+  // The switch sits at the right end of its label's row, under the button's
+  // right edge. Turning it on adds a warning line and the dialog moves, so
+  // everything is found again after.
+  const locate = async () => {
+    const label = await find(T.switchAfter);
+    const importButton = button(await find(T.import, { last: true }));
+    const toggle = { x: importButton.x + importButton.width - 40, y: label.y + label.height / 2 - 11, width: 34, height: 22 };
+    const [r, g] = colourAt(read().file, toggle.x + toggle.width / 2, toggle.y + toggle.height / 2);
+    return { importButton, toggle, on: r > 200 && g < 170 };
+  };
+  let { importButton, toggle, on } = await locate();
+  if (on !== switchAfter) {
+    click(toggle);
+    await sleep(1200);
+    ({ importButton, toggle } = await locate());
+  }
   if (mark) {
     const title = await find(T.title);
     shot(file(mark), [toggle, importButton], grow(around(title, importButton, toggle), 40));
