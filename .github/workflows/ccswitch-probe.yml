@@ -1,0 +1,24 @@
+name: ccswitch-probe
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i playwright-core@1
+      - name: CC Switch
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}", MSYS_NO_PATHCONV: "1" }
+        run: |
+          gh release download -R farion1231/cc-switch -p '*-Windows-Portable.zip' -D dl
+          mkdir -p apps/ccswitch && unzip -q dl/CC-Switch-*.zip -d apps/ccswitch
+          for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v cc-switch.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
+      - name: Probe
+        shell: bash
+        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}" }
+        run: node scripts/ccswitch-probe.mjs apps/ccswitch/cc-switch.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: probe, path: out }
