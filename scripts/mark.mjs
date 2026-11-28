@@ -5,10 +5,18 @@
 
 const RED = "#ef2323";
 
-/** Shoot `file` with `targets` (Locators or ElementHandles) marked. */
+/** The box around two elements (a menu from its first row to its last). */
+export async function around(a, b) {
+  const [p, q] = [await a.boundingBox(), await b.boundingBox()];
+  const x = Math.min(p.x, q.x), y = Math.min(p.y, q.y);
+  return { x, y, width: Math.max(p.x + p.width, q.x + q.width) - x, height: Math.max(p.y + p.height, q.y + q.height) - y };
+}
+
+/** Shoot `file` with `targets` (Locators, ElementHandles or boxes) marked. */
 export async function shot(page, file, targets = []) {
   const boxes = [];
   for (const t of targets) {
+    if ("width" in t) { boxes.push(t); continue; }
     const handle = "elementHandle" in t ? await t.elementHandle() : t;
     const b = handle && (await handle.boundingBox());
     if (!b) throw new Error(`${file}: a target to mark is not on screen`);

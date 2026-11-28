@@ -10,7 +10,7 @@
 import { spawn, execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
-import { shot } from "./mark.mjs";
+import { around, shot } from "./mark.mjs";
 
 const exe = process.argv[2];
 const KEY = process.env.HARYAI_KEY;
@@ -36,14 +36,13 @@ let n = 0;
 const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
 const wait = (ms = 1000) => page.waitForTimeout(ms);
 const dialog = () => page.locator("[role=dialog]").last();
-/** A sidebar entry's row. */
-const nav = (label) => page.locator(".app-workspace-nav-title", { hasText: label }).first().locator("xpath=..");
+/** A sidebar entry (its link, the whole row). */
+const nav = (label) => page.locator("a.app-workspace-nav-link", { has: page.locator(".app-workspace-nav-title", { hasText: new RegExp(`^${label}$`) }) }).first();
 /** The sidebar collapses on narrow windows; open it. */
 async function sidebar() {
-  const expand = page.getByRole("button", { name: "展开侧栏" });
-  for (let i = 0, c = await expand.count(); i < c; i++) {
-    if (await expand.nth(i).isVisible()) { await expand.nth(i).click(); await wait(800); return; }
-  }
+  if (await page.getByRole("button", { name: "收起侧栏" }).first().isVisible()) return;
+  await page.getByRole("button", { name: "展开侧栏" }).first().evaluate((b) => b.click());
+  await wait(800);
 }
 /** The element whose text is `text` and whose card (some ancestor) holds `card`. */
 async function inCard(text, card, not) {
@@ -118,14 +117,19 @@ await wait(2000);
 const fetchModels = await btn(await inCard("拉取模型", "HaryAI", "BeefTV 官方算力"));
 await shot(page, file("模型配置"), [fetchModels]);
 
-// 8. A video node: its model is HaryAI's.
+// 8. A video node: its model menu lists HaryAI's models.
 await sidebar();
 await nav("首页").click();
 await wait(1000);
 await page.getByText("视频生成", { exact: true }).first().click();
 await wait(3000);
-const model = page.getByText(/^Seedance 2\.5/).last();
-await shot(page, file("视频节点"), [model]);
+// Its model menu: HaryAI as the provider and its Seedance models.
+await page.getByText(/^Seedance 2\.5/).last().click();
+await wait(1000);
+const menu = await around(page.getByText("默认供应商", { exact: true }).last(), page.getByText(/^Seedance 2\.5 Unlock$/).last());
+await shot(page, file("选模型"), [menu]);
+await page.keyboard.press("Escape");
+await wait(600);
 
 // 9. Seedance 2.5's settings: the draft switch (样片预览).
 const settingsChip = page.getByText(/^\d+P · /).last();
