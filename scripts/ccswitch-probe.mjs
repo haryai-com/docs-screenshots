@@ -31,4 +31,18 @@ spawn(exe, [links.codex], { detached: true, stdio: "ignore" }).unref();
 await new Promise((r) => setTimeout(r, 5000));
 console.log("pages", browser.contexts().map((c) => c.pages().map((p) => p.url())));
 await dump("01-after-link");
+// Switch after import, import.
+const dlg = page().locator("[role=dialog]").last();
+await dlg.getByRole("switch").first().click().catch((e) => console.log("no switch", e.message));
+await new Promise((r) => setTimeout(r, 500));
+await dump("02-switch-on");
+await dlg.getByRole("button", { name: "Import" }).click();
+await new Promise((r) => setTimeout(r, 3000));
+await dump("03-imported");
+await page().getByRole("button", { name: "Codex" }).first().click();
+await new Promise((r) => setTimeout(r, 2000));
+await dump("04-codex");
+await page().getByRole("button", { name: "Settings" }).first().click();
+await new Promise((r) => setTimeout(r, 2000));
+await dump("05-settings");
 process.exit(0);
