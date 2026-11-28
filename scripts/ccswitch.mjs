@@ -121,6 +121,12 @@ await wait(1500);
 const start = page.getByRole("button", { name: /开始路由|Start routing/i }).first();
 await shot(page, file("claude-desktop-routing"), [routing, start], { crop: { x: 0, y: 0, width: 1280, height: 320 } });
 await start.click();
+// It asks first; confirm.
+await dialog().waitFor({ timeout: 15000 });
+await wait(800);
+const confirmRouting = dialog().getByRole("button").last();
+await shot(page, file("claude-desktop-routing-confirm"), [confirmRouting], { crop: dialog() });
+await confirmRouting.click();
 await wait(3000);
 await importLink(links["claude-desktop"]);
 await appPage("Claude Desktop", "claude-desktop-in-use");
