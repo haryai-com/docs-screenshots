@@ -59,13 +59,22 @@ export function shot(file, boxes = [], crop) {
   if (crop) { writeFileSync(c, JSON.stringify(crop)); args.push(c); }
   execFileSync("python3", args, { stdio: "inherit" });
 }
+/** A button around its label (the screen reader finds the text only). */
+export function button(label, dx = 12, dy = 7) {
+  return { x: label.x - dx, y: label.y - dy, width: label.width + 2 * dx, height: label.height + 2 * dy };
+}
+/** The screen's size, in points. */
+export function screenSize() {
+  const [w, h] = execFileSync("osascript", ["-e", 'tell application "Finder" to get bounds of window of desktop']).toString().split(",").map((v) => Number(v.trim())).slice(2);
+  return { width: w, height: h };
+}
 /** A box around several. */
 export function around(...bs) {
   const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y));
   return { x, y, width: Math.max(...bs.map((b) => b.x + b.width)) - x, height: Math.max(...bs.map((b) => b.y + b.height)) - y };
 }
 /** A region grown by `pad`, kept on screen. */
-export function grow(b, pad, screen = { width: 1024, height: 768 }) {
+export function grow(b, pad, screen = screenSize()) {
   const x = Math.max(0, b.x - pad), y = Math.max(0, b.y - pad);
   return { x, y, width: Math.min(screen.width, b.x + b.width + pad) - x, height: Math.min(screen.height, b.y + b.height + pad) - y };
 }

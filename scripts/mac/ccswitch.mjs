@@ -8,7 +8,7 @@
 // Gatekeeper asks first. CCSWITCH_LINKS: the three import links.
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import { around, click, colourAt, find, grow, read, shot, sleep, windowOf } from "./screen.mjs";
+import { around, button, click, colourAt, find, grow, read, shot, sleep, windowOf } from "./screen.mjs";
 
 const lang = process.argv[2] ?? "en";
 const links = JSON.parse(process.env.CCSWITCH_LINKS ?? "{}");
@@ -33,7 +33,7 @@ const win = () => windowOf("cc-switch");
 
 // Gatekeeper's question on the first open of a download: Open.
 {
-  const open = await find(/^(Open|打开)$/, { wait: 60000, last: true });
+  const open = button(await find(/^(Open|打开)$/, { wait: 60000, last: true }));
   const question = await find(/downloaded from the Internet|从互联网下载/);
   shot(file("gatekeeper"), [open], grow(around(question, open), 140));
   click(open);
@@ -43,9 +43,13 @@ const win = () => windowOf("cc-switch");
 // The welcome note.
 await find(T.gotIt, { wait: 30000 }).then(click).catch(() => {});
 await sleep(1000);
+// A bigger window than the default 1000 x 650, so dialogs show whole.
+execFileSync("osascript", ["-e", 'tell application "System Events" to tell process "cc-switch" to set {position, size} of window 1 to {{40, 40}, {1200, 900}}']);
+await sleep(1500);
 
-// The interface in the guide's language (Settings, Language).
-if (zh) {
+// The interface in the guide's language (it follows the system's; if not,
+// Settings, Language).
+if (zh && (await find("Settings", { wait: 2000 }).then(() => true, () => false))) {
   click(await find("Settings"));
   await sleep(1500);
   click(await find("English"));
@@ -61,9 +65,9 @@ async function importLink(link, mark, switchAfter = true) {
   execFileSync("open", [link]);
   const label = await find(T.switchAfter, { wait: 30000 });
   await sleep(800);
-  const importButton = await find(T.import, { last: true });
+  const importButton = button(await find(T.import, { last: true }));
   // The switch sits at the right end of its label's row, under the button's right edge.
-  const toggle = { x: importButton.x + importButton.width - 34, y: label.y + label.height / 2 - 11, width: 34, height: 22 };
+  const toggle = { x: importButton.x + importButton.width - 46, y: label.y + label.height / 2 - 11, width: 34, height: 22 };
   const [r, g] = colourAt(read().file, toggle.x + toggle.width / 2, toggle.y + toggle.height / 2);
   const on = r > 200 && g < 170;
   if (on !== switchAfter) { click(toggle); await sleep(600); }
@@ -80,9 +84,10 @@ async function appPage(app, name, status) {
   click(await find(app, { within: { ...win(), width: 200 } }));
   await sleep(2000);
   const url = await find("haryai.com", { within: { ...win(), x: win().x + 200 } });
-  const badge = await find(status, { within: { x: url.x, y: url.y - 30, width: 1024, height: 60 } });
+  const badge = await find(status, { within: { x: url.x, y: url.y - 30, width: 1200, height: 60 } });
+  const title = await find("HaryAI", { within: { x: url.x - 10, y: url.y - 40, width: 300, height: 40 } });
   const w = win();
-  shot(file(name), [around(url, badge)], { x: w.x, y: w.y, width: w.width, height: Math.min(w.height, url.y + url.height + 80 - w.y) });
+  shot(file(name), [grow(around(title, url, badge), 6)], { x: w.x, y: w.y, width: w.width, height: Math.min(w.height, url.y + url.height + 80 - w.y) });
 }
 
 await importLink(links.codex, "codex-import");
@@ -97,7 +102,7 @@ await sleep(1500);
 const routingTab = await find(T.routing, { within: { ...win(), height: 140 } });
 click(routingTab);
 await sleep(1500);
-const start = await find(T.start);
+const start = button(await find(T.start));
 {
   const w = win();
   shot(file("claude-desktop-routing"), [routingTab, start], { x: w.x, y: w.y, width: w.width, height: Math.min(w.height, start.y + 120 - w.y) });
@@ -111,7 +116,7 @@ click(dropdown);
 await sleep(800);
 click(await find("HaryAI", { within: { x: dropdown.x, y: dropdown.y, width: 600, height: 300 } }));
 await sleep(800);
-const confirm = await find(T.start, { last: true });
+const confirm = button(await find(T.start, { last: true }));
 shot(file("claude-desktop-route-to"), [dropdown, confirm], grow(around(routeTo, confirm, dropdown), 50));
 click(confirm);
 await sleep(3000);
