@@ -40,8 +40,11 @@ const dialog = () => page.locator("[role=dialog]").last();
 const nav = (label) => page.locator("a.app-workspace-nav-link", { has: page.locator(".app-workspace-nav-title", { hasText: new RegExp(`^${label}$`) }) }).first();
 /** The sidebar collapses on narrow windows; open it. */
 async function sidebar() {
-  if (await page.getByRole("button", { name: "收起侧栏" }).first().isVisible()) return;
-  await page.getByRole("button", { name: "展开侧栏" }).first().evaluate((b) => b.click());
+  // When open, its expand button is still in the page but has no size.
+  const expand = page.getByRole("button", { name: "展开侧栏" }).first();
+  const b = await expand.boundingBox().catch(() => null);
+  if (!b || !b.width) return;
+  await expand.click();
   await wait(800);
 }
 /** The element whose text is `text` and whose card (some ancestor) holds `card`. */
@@ -71,7 +74,7 @@ await sidebar();
 // 1. Plugins, Install.
 await nav("插件").click();
 await wait(1500);
-const install = page.getByRole("button", { name: "安装", exact: true }).first();
+const install = page.locator("button.collection-header-create").first();
 await shot(page, file("插件页"), [nav("插件"), install]);
 
 // 2. The npm package name, Next.
@@ -131,7 +134,11 @@ await shot(page, file("选模型"), [menu]);
 await page.keyboard.press("Escape");
 await wait(600);
 
-// 9. Seedance 2.5's settings: the draft switch (样片预览).
+// 9. Seedance 2.5's settings: the draft switch (样片预览). Escape left the
+// node unselected; select it again so its panel shows.
+const node = await page.getByText(/^视频节点/).first().boundingBox();
+await page.mouse.click(node.x + 200, node.y + 120);
+await wait(800);
 const settingsChip = page.getByText(/^\d+P · /).last();
 await settingsChip.click();
 await wait(800);
