@@ -10,7 +10,7 @@ on:
 jobs:
   explore:
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 240
     steps:
       - name: Download
         shell: bash
