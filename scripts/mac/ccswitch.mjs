@@ -1,0 +1,111 @@
+// CC Switch on macOS taking HaryAI from the account page's import links, one
+// marked screenshot per step (out/ccswitch-mac/<lang>/NN-name.png); the
+// Windows run is scripts/ccswitch.mjs. Nothing is generated.
+//
+//   node scripts/mac/ccswitch.mjs <en|zh>
+//
+// The app is already open (the workflow opens it the way a download is
+// opened, Gatekeeper and all). CCSWITCH_LINKS: the three import links.
+import { execFileSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { around, click, colourAt, find, grow, read, shot, sleep, windowOf } from "./screen.mjs";
+
+const lang = process.argv[2] ?? "en";
+const links = JSON.parse(process.env.CCSWITCH_LINKS ?? "{}");
+const OUT = `out/ccswitch-mac/${lang}`;
+mkdirSync(OUT, { recursive: true });
+const zh = lang === "zh";
+const T = {
+  gotIt: zh ? /知道了|Got it/ : "Got it",
+  settings: zh ? /设置|Settings/ : "Settings",
+  switchAfter: zh ? "导入后立即切换" : "Switch to this provider after import",
+  title: zh ? "确认导入供应商" : "Confirm Import Provider",
+  import: zh ? /^导入$/ : /^Import$/,
+  inUse: zh ? "使用中" : "In use",
+  routing: zh ? /^路由$/ : /^Routing$/,
+  start: zh ? "开始路由" : "Start routing",
+  routeTo: zh ? "路由到" : "Route to",
+  routed: zh ? "路由中" : "Routing",
+};
+let n = 0;
+const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
+const win = () => windowOf("cc-switch");
+
+// The welcome note.
+await find(T.gotIt, { wait: 30000 }).then(click).catch(() => {});
+await sleep(1000);
+
+// The interface in the guide's language (Settings, Language).
+if (zh) {
+  click(await find("Settings"));
+  await sleep(1500);
+  click(await find("English"));
+  await sleep(800);
+  click(await find(/中文/));
+  await sleep(1500);
+  click(await find(/返回|Back/));
+  await sleep(1500);
+}
+
+/** The import dialog for a link: sets "switch after import", imports. */
+async function importLink(link, mark, switchAfter = true) {
+  execFileSync("open", [link]);
+  const label = await find(T.switchAfter, { wait: 30000 });
+  await sleep(800);
+  const importButton = await find(T.import, { last: true });
+  // The switch sits at the right end of its label's row, under the button's right edge.
+  const toggle = { x: importButton.x + importButton.width - 34, y: label.y + label.height / 2 - 11, width: 34, height: 22 };
+  const [r, g] = colourAt(read().file, toggle.x + toggle.width / 2, toggle.y + toggle.height / 2);
+  const on = r > 200 && g < 170;
+  if (on !== switchAfter) { click(toggle); await sleep(600); }
+  if (mark) {
+    const title = await find(T.title);
+    shot(file(mark), [toggle, importButton], grow(around(title, importButton, toggle), 40));
+  }
+  click(importButton);
+  await sleep(3000);
+}
+
+/** An app's page, its HaryAI card marked by its status, cut below the card. */
+async function appPage(app, name, status) {
+  click(await find(app, { within: { ...win(), width: 200 } }));
+  await sleep(2000);
+  const url = await find("haryai.com", { within: { ...win(), x: win().x + 200 } });
+  const badge = await find(status, { within: { x: url.x, y: url.y - 30, width: 1024, height: 60 } });
+  const w = win();
+  shot(file(name), [around(url, badge)], { x: w.x, y: w.y, width: w.width, height: Math.min(w.height, url.y + url.height + 80 - w.y) });
+}
+
+await importLink(links.codex, "codex-import");
+await appPage("Codex", "codex-in-use", T.inUse);
+await importLink(links.claude);
+await appPage("Claude Code", "claude-code-in-use", T.inUse);
+
+// Claude Desktop only through CC Switch's local route (see scripts/ccswitch.mjs).
+await importLink(links["claude-desktop"], "claude-desktop-import", false);
+click(await find("Claude Desktop", { within: { ...win(), width: 200 } }));
+await sleep(1500);
+const routingTab = await find(T.routing, { within: { ...win(), height: 140 } });
+click(routingTab);
+await sleep(1500);
+const start = await find(T.start);
+{
+  const w = win();
+  shot(file("claude-desktop-routing"), [routingTab, start], { x: w.x, y: w.y, width: w.width, height: Math.min(w.height, start.y + 120 - w.y) });
+}
+click(start);
+const routeTo = await find(T.routeTo, { wait: 15000 });
+await sleep(800);
+// The dropdown is under its label.
+const dropdown = { x: routeTo.x, y: routeTo.y + routeTo.height + 6, width: 420, height: 34 };
+click(dropdown);
+await sleep(800);
+click(await find("HaryAI", { within: { x: dropdown.x, y: dropdown.y, width: 600, height: 300 } }));
+await sleep(800);
+const confirm = await find(T.start, { last: true });
+shot(file("claude-desktop-route-to"), [dropdown, confirm], grow(around(routeTo, confirm, dropdown), 50));
+click(confirm);
+await sleep(3000);
+await appPage("Claude Desktop", "claude-desktop-routed", T.routed);
+
+console.log(`${n} screenshots in ${OUT}`);

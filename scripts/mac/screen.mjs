@@ -1,0 +1,71 @@
+// macOS: see the screen, find text on it, click, and save marked shots.
+// The apps' web views can't be driven through DevTools on macOS and don't
+// show their contents to the accessibility API, so this reads the screen
+// (Vision, ocr.swift), clicks by position (cliclick) and draws marks
+// afterwards (mark.py). Screen points are image pixels: the runner's display
+// has no HiDPI mode.
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const TMP = mkdtempSync(join(tmpdir(), "screen-"));
+const OCR = join(TMP, "ocr");
+execFileSync("swiftc", ["-O", new URL("./ocr.swift", import.meta.url).pathname, "-o", OCR], { stdio: "inherit" });
+
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let n = 0;
+export function snap() {
+  const f = join(TMP, `s${++n}.png`);
+  execFileSync("screencapture", ["-x", f]);
+  return f;
+}
+export function read(file = snap()) {
+  return { file, lines: JSON.parse(execFileSync(OCR, [file]).toString()) };
+}
+/** The first line of text on screen matching `want` (string: contains;
+ *  RegExp: test), optionally inside a region; retried for `wait` ms. */
+export async function find(want, { within, wait = 10000, last = false } = {}) {
+  const until = Date.now() + wait;
+  for (;;) {
+    const { lines } = read();
+    const hits = lines.filter((l) => (want instanceof RegExp ? want.test(l.text) : l.text.includes(want)) &&
+      (!within || (l.x >= within.x && l.y >= within.y && l.x + l.width <= within.x + within.width && l.y + l.height <= within.y + within.height)));
+    if (hits.length) return last ? hits[hits.length - 1] : hits[0];
+    if (Date.now() > until) throw new Error(`not on screen: ${want} (read: ${lines.map((l) => l.text).join(" / ").slice(0, 600)})`);
+    await sleep(1000);
+  }
+}
+export function click(box, dx = 0, dy = 0) {
+  const x = Math.round(box.x + box.width / 2 + dx), y = Math.round(box.y + box.height / 2 + dy);
+  execFileSync("cliclick", [`c:${x},${y}`]);
+}
+/** The front window of a process, in screen points. */
+export function windowOf(proc) {
+  const out = execFileSync("osascript", ["-e", `tell application "System Events" to get {position, size} of window 1 of process "${proc}"`]).toString().trim();
+  const [x, y, width, height] = out.split(",").map((v) => Number(v.trim()));
+  return { x, y, width, height };
+}
+/** A screen colour at a point, as [r, g, b] (to read a switch's state). */
+export function colourAt(file, x, y) {
+  return JSON.parse(execFileSync("python3", ["-c", `from PIL import Image;import json;print(json.dumps(Image.open(${JSON.stringify(file)}).convert("RGB").getpixel((${Math.round(x)},${Math.round(y)}))))`]).toString());
+}
+/** Saves `file` with `boxes` marked, cut to `crop` (default: the whole screen). */
+export function shot(file, boxes = [], crop) {
+  const src = snap();
+  const b = join(TMP, "boxes.json"), c = join(TMP, "crop.json");
+  writeFileSync(b, JSON.stringify(boxes));
+  const args = [new URL("./mark.py", import.meta.url).pathname, src, file, b];
+  if (crop) { writeFileSync(c, JSON.stringify(crop)); args.push(c); }
+  execFileSync("python3", args, { stdio: "inherit" });
+}
+/** A box around several. */
+export function around(...bs) {
+  const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y));
+  return { x, y, width: Math.max(...bs.map((b) => b.x + b.width)) - x, height: Math.max(...bs.map((b) => b.y + b.height)) - y };
+}
+/** A region grown by `pad`, kept on screen. */
+export function grow(b, pad, screen = { width: 1024, height: 768 }) {
+  const x = Math.max(0, b.x - pad), y = Math.max(0, b.y - pad);
+  return { x, y, width: Math.min(screen.width, b.x + b.width + pad) - x, height: Math.min(screen.height, b.y + b.height + pad) - y };
+}

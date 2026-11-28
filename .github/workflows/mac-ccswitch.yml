@@ -1,0 +1,41 @@
+name: mac-ccswitch
+# CC Switch on macOS (scripts/mac/ccswitch.mjs): opened the way a download is
+# (quarantined, so Gatekeeper asks), then HaryAI's import links, in English
+# and in Chinese; nothing is generated. Artifacts: out/ccswitch-mac/<lang>/.
+on: workflow_dispatch
+jobs:
+  shots:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix: { lang: [en, zh] }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          brew install cliclick >/dev/null
+          python3 -m pip install --break-system-packages -q pillow
+      - name: System language
+        if: matrix.lang == 'zh'
+        run: |
+          defaults write -g AppleLanguages -array zh-Hans en
+          defaults write -g AppleLocale zh_CN
+          killall CoreServicesUIAgent cfprefsd 2>/dev/null || true
+      - name: Download and open, as a browser download
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download -R farion1231/cc-switch -p '*-macOS.zip' -D dl
+          mkdir -p apps && ditto -x -k dl/*.zip apps
+          # What a browser marks a download with: Gatekeeper checks it on first open.
+          xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" apps/*.app
+          mkdir -p out/ccswitch-mac/${{ matrix.lang }}
+          open apps/*.app
+          sleep 8
+          screencapture -x out/ccswitch-mac/${{ matrix.lang }}/00-first-open.png
+          swiftc -O scripts/mac/ocr.swift -o ocr && ./ocr out/ccswitch-mac/${{ matrix.lang }}/00-first-open.png | head -c 1500
+      - name: Shots
+        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}" }
+        run: node scripts/mac/ccswitch.mjs ${{ matrix.lang }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "mac-ccswitch-${{ matrix.lang }}", path: out }
