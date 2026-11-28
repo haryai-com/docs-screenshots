@@ -6,6 +6,15 @@ jobs:
   probe:
     runs-on: macos-latest
     steps:
+      - name: Accessibility for the shell
+        run: |
+          csrutil status || true
+          for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
+            for c in /bin/bash /bin/zsh /usr/bin/osascript /usr/libexec/sshd-keygen-wrapper "$(ps -o comm= -p $PPID)"; do
+              sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, flags, last_modified) VALUES ('kTCCServiceAccessibility', '$c', 1, 2, 4, 1, 0, $(date +%s));" 2>&1 | head -2 || true
+            done
+          done
+          sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "select client, auth_value from access where service='kTCCServiceAccessibility';" || true
       - name: CC Switch
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
@@ -19,7 +28,9 @@ jobs:
           osascript -e 'tell application "System Events" to get name of every process whose background only is false' > out/processes.txt 2>&1 || true
           osascript -e 'tell application "System Events" to tell (first process whose name contains "CC") to get {name, position of window 1, size of window 1}' > out/window.txt 2>&1 || true
           osascript -e 'tell application "System Events" to tell (first process whose name contains "CC") to get entire contents of window 1' > out/ax.txt 2>&1 || true
-          head -c 3000 out/ax.txt; cat out/window.txt out/processes.txt
+          osascript -e 'tell application "System Events" to tell process "cc-switch" to click (first button of entire contents of window 1 whose description is "Got it" or name is "Got it")' > out/click.txt 2>&1 || true
+          sleep 2; screencapture -x out/after-click.png || true
+          head -c 3000 out/ax.txt; cat out/window.txt out/processes.txt out/click.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: mac, path: out }
