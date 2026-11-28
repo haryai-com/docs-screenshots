@@ -28,14 +28,7 @@ for (let i = 0; i < 90 && !version; i++) {
 if (!version) throw new Error("BeefTV's DevTools port never opened");
 const browser = await chromium.connectOverCDP("http://127.0.0.1:9222");
 const page = browser.contexts()[0].pages()[0];
-const cdp = await page.context().newCDPSession(page);
-await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 2, mobile: false });
 await page.waitForTimeout(4000);
-// The first frame after the size change can still be laid out for the old
-// window: make the page lay out again and draw one frame to throw away.
-await page.evaluate(() => dispatchEvent(new Event("resize")));
-await page.waitForTimeout(1500);
-await page.screenshot();
 
 let n = 0;
 const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;

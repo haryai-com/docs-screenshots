@@ -7,12 +7,23 @@ import { writeFileSync } from "node:fs";
 
 const RED = "#ef2323";
 
-/** A screenshot at the size and scale set by Emulation.setDeviceMetricsOverride
- *  (Playwright's own screenshot of an attached app uses the window's size). */
+/** Shots are 1280x900 CSS pixels at 2x. The app's window is smaller on a CI
+ *  desktop, and the size is lost when the app reloads, so it is set again
+ *  before every shot (no change when it already holds). */
+export const VIEW = { width: 1280, height: 900, deviceScaleFactor: 2, mobile: false };
+let session;
+async function view(page) {
+  session ??= await page.context().newCDPSession(page);
+  const now = await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]);
+  if (now[0] === VIEW.width && now[1] === VIEW.height && now[2] === VIEW.deviceScaleFactor) return;
+  await session.send("Emulation.setDeviceMetricsOverride", VIEW);
+  await page.evaluate(() => dispatchEvent(new Event("resize")));
+  await page.waitForTimeout(1500);
+}
+
+/** A screenshot at that size (Playwright's own uses the window's). */
 async function capture(page, file) {
-  const s = await page.context().newCDPSession(page);
-  const { data } = await s.send("Page.captureScreenshot", { format: "png" });
-  await s.detach();
+  const { data } = await session.send("Page.captureScreenshot", { format: "png" });
   writeFileSync(file, Buffer.from(data, "base64"));
 }
 
@@ -25,6 +36,7 @@ export async function around(a, b) {
 
 /** Shoot `file` with `targets` (Locators, ElementHandles or boxes) marked. */
 export async function shot(page, file, targets = []) {
+  await view(page);
   const boxes = [];
   for (const t of targets) {
     if ("width" in t) { boxes.push(t); continue; }
