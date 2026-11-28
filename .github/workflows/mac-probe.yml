@@ -15,6 +15,12 @@ jobs:
             done
           done
           sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "select client, auth_value from access where service='kTCCServiceAccessibility';" || true
+      - uses: actions/checkout@v4
+      - name: Display
+        run: |
+          brew install jakehilborn/jakehilborn/displayplacer cliclick >/dev/null 2>&1 || true
+          displayplacer list > display-list.txt 2>&1 || true
+          head -40 display-list.txt
       - name: CC Switch
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
@@ -28,20 +34,12 @@ jobs:
           osascript -e 'tell application "System Events" to get name of every process whose background only is false' > out/processes.txt 2>&1 || true
           osascript -e 'tell application "System Events" to tell (first process whose name contains "CC") to get {name, position of window 1, size of window 1}' > out/window.txt 2>&1 || true
           osascript -e 'tell application "System Events" to tell (first process whose name contains "CC") to get entire contents of window 1' > out/ax.txt 2>&1 || true
-          brew install cliclick >/dev/null 2>&1 || true
-          {
-            osascript -e 'tell application "System Events" to count windows of process "cc-switch"'
-            osascript -e 'tell application "System Events" to get name of every UI element of process "cc-switch"'
-            osascript -e 'tell application "System Events" to set value of attribute "AXEnhancedUserInterface" of process "cc-switch" to true'
-            osascript -e 'tell application "System Events" to count windows of process "cc-switch"'
-            osascript -e 'tell application "CC Switch" to activate'
-            osascript -e 'tell application "System Events" to get {position, size} of window 1 of process "cc-switch"'
-          } > out/ax2.txt 2>&1 || true
-          system_profiler SPDisplaysDataType | grep -i resolution > out/display.txt || true
-          # "Got it" sits at (678, 516) in the 1024x768 screenshot.
-          cliclick c:678,516 > out/click.txt 2>&1 || true
-          sleep 2; screencapture -x out/after-click.png || true
-          cat out/ax2.txt out/display.txt out/click.txt
+          cliclick c:678,516 || true
+          sleep 2
+          osascript -l JavaScript scripts/mac/ax.js cc-switch "Add Provider" "Codex" "Settings" "Routing" > out/find.json 2>&1 || true
+          cat out/find.json | head -c 2500
+          screencapture -x out/after-click.png || true
+          cp display-list.txt out/ || true
           head -c 3000 out/ax.txt; cat out/window.txt out/processes.txt out/click.txt
       - uses: actions/upload-artifact@v4
         if: always()
