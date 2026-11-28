@@ -40,6 +40,13 @@ export async function around(a, b) {
  *  small dialog isn't lost in a dimmed window. */
 export async function shot(page, file, targets = [], { crop } = {}) {
   await view(page);
+  let clip;
+  if (crop) {
+    const c = await crop.boundingBox();
+    const pad = 56;
+    const x = Math.max(0, c.x - pad), y = Math.max(0, c.y - pad);
+    clip = { x, y, width: Math.min(VIEW.width, c.x + c.width + pad) - x, height: Math.min(VIEW.height, c.y + c.height + pad) - y };
+  }
   const boxes = [];
   for (const t of targets) {
     if ("width" in t) { boxes.push(t); continue; }
@@ -49,8 +56,10 @@ export async function shot(page, file, targets = [], { crop } = {}) {
     boxes.push(b);
   }
   await page.evaluate(
-    ({ boxes, RED }) => {
+    ({ boxes, RED, frame }) => {
+      // Arrows start inside what the shot shows (the crop, or the window).
       const W = innerWidth, H = innerHeight, pad = 6;
+      const [fx, fy, fw, fh] = frame ? [frame.x, frame.y, frame.width, frame.height] : [0, 0, W, H];
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       svg.id = "__marks";
       svg.setAttribute("width", W);
@@ -75,8 +84,8 @@ export async function shot(page, file, targets = [], { crop } = {}) {
         el("rect", { x: x0, y: y0, width: x1 - x0, height: y1 - y0, rx: 10, fill: "none", stroke: RED, "stroke-width": 4 });
         // The arrow comes from the side with more room, at a slant.
         const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-        const sx = cx < W / 2 ? 1 : -1, sy = cy < H / 2 ? 1 : -1;
-        const tail = [Math.min(W - 30, Math.max(30, (sx > 0 ? x1 : x0) + sx * 120)), Math.min(H - 30, Math.max(30, (sy > 0 ? y1 : y0) + sy * 90))];
+        const sx = cx < fx + fw / 2 ? 1 : -1, sy = cy < fy + fh / 2 ? 1 : -1;
+        const tail = [Math.min(fx + fw - 24, Math.max(fx + 24, (sx > 0 ? x1 : x0) + sx * 120)), Math.min(fy + fh - 24, Math.max(fy + 24, (sy > 0 ? y1 : y0) + sy * 90))];
         const head = [Math.min(Math.max(tail[0], x0), x1), Math.min(Math.max(tail[1], y0), y1)];
         const len = Math.hypot(head[0] - tail[0], head[1] - tail[1]) || 1;
         const end = [head[0] - ((head[0] - tail[0]) / len) * 12, head[1] - ((head[1] - tail[1]) / len) * 12];
@@ -89,15 +98,8 @@ export async function shot(page, file, targets = [], { crop } = {}) {
       });
       document.body.appendChild(svg);
     },
-    { boxes, RED },
+    { boxes, RED, frame: clip },
   );
-  let clip;
-  if (crop) {
-    const c = await crop.boundingBox();
-    const pad = 56;
-    const x = Math.max(0, c.x - pad), y = Math.max(0, c.y - pad);
-    clip = { x, y, width: Math.min(VIEW.width, c.x + c.width + pad) - x, height: Math.min(VIEW.height, c.y + c.height + pad) - y };
-  }
   await capture(page, file, clip);
   await page.evaluate(() => document.getElementById("__marks")?.remove());
 }
