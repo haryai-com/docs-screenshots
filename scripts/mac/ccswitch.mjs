@@ -36,7 +36,7 @@ const win = () => windowOf("cc-switch");
 {
   const open = button(await find(/^(Open|打开)$/, { wait: 60000, last: true }));
   const question = await find(/downloaded from the Internet|从互联网下载/);
-  shot(file("gatekeeper"), [open], grow(panel(leftOf(question)), 14));
+  shot(file("gatekeeper"), [open], grow(panel(leftOf(question)), 3));
   click(open);
   await sleep(6000);
 }
@@ -84,7 +84,7 @@ async function importLink(link, mark, switchAfter = true) {
   }
   if (mark) {
     const title = await find(T.title);
-    shot(file(mark), [toggle, importButton], grow(panel(leftOf(title)), 14));
+    shot(file(mark), [toggle, importButton], grow(panel(leftOf(title)), 3));
   }
   click(importButton);
   await sleep(3000);
@@ -128,7 +128,7 @@ await sleep(800);
 click(await find("HaryAI", { within: { x: dropdown.x, y: dropdown.y, width: 600, height: 300 } }));
 await sleep(800);
 const confirm = button(await find(T.start, { last: true }));
-shot(file("claude-desktop-route-to"), [dropdown, confirm], grow(panel(leftOf(routeTo)), 14));
+shot(file("claude-desktop-route-to"), [dropdown, confirm], grow(panel(leftOf(routeTo)), 3));
 click(confirm);
 await sleep(3000);
 await appPage("Claude Desktop", "claude-desktop-routed", T.routed);
