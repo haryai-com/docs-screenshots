@@ -21,9 +21,10 @@ async function view(page) {
   await page.waitForTimeout(1500);
 }
 
-/** A screenshot at that size (Playwright's own uses the window's). */
-async function capture(page, file) {
-  const { data } = await session.send("Page.captureScreenshot", { format: "png" });
+/** A screenshot at that size (Playwright's own uses the window's), or of
+ *  the region `clip` only. */
+async function capture(page, file, clip) {
+  const { data } = await session.send("Page.captureScreenshot", { format: "png", ...(clip ? { clip: { ...clip, scale: 1 } } : {}) });
   writeFileSync(file, Buffer.from(data, "base64"));
 }
 
@@ -34,8 +35,10 @@ export async function around(a, b) {
   return { x, y, width: Math.max(p.x + p.width, q.x + q.width) - x, height: Math.max(p.y + p.height, q.y + q.height) - y };
 }
 
-/** Shoot `file` with `targets` (Locators, ElementHandles or boxes) marked. */
-export async function shot(page, file, targets = []) {
+/** Shoot `file` with `targets` (Locators, ElementHandles or boxes) marked;
+ *  with `crop` (a Locator, e.g. a dialog), only the region around it, so a
+ *  small dialog isn't lost in a dimmed window. */
+export async function shot(page, file, targets = [], { crop } = {}) {
   await view(page);
   const boxes = [];
   for (const t of targets) {
@@ -88,6 +91,13 @@ export async function shot(page, file, targets = []) {
     },
     { boxes, RED },
   );
-  await capture(page, file);
+  let clip;
+  if (crop) {
+    const c = await crop.boundingBox();
+    const pad = 56;
+    const x = Math.max(0, c.x - pad), y = Math.max(0, c.y - pad);
+    clip = { x, y, width: Math.min(VIEW.width, c.x + c.width + pad) - x, height: Math.min(VIEW.height, c.y + c.height + pad) - y };
+  }
+  await capture(page, file, clip);
   await page.evaluate(() => document.getElementById("__marks")?.remove());
 }

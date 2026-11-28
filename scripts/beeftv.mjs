@@ -79,13 +79,13 @@ await shot(page, file("插件页"), [install]);
 await install.click();
 await wait();
 await dialog().getByRole("textbox").fill("beeftv-plugin-haryai");
-await shot(page, file("填包名"), [dialog().getByRole("textbox"), dialog().getByRole("button", { name: /下一步/ })]);
+await shot(page, file("填包名"), [dialog().getByRole("textbox"), dialog().getByRole("button", { name: /下一步/ })], { crop: dialog() });
 
 // 3. The risk checkbox, then Confirm.
 await dialog().getByRole("button", { name: /下一步/ }).click();
 await dialog().getByText("我了解风险，确认安装").waitFor({ timeout: 60000 });
 await dialog().getByText("我了解风险，确认安装").click();
-await shot(page, file("确认安装"), [dialog().getByText("我了解风险，确认安装"), dialog().getByRole("button", { name: /确认安装/ })]);
+await shot(page, file("确认安装"), [dialog().getByText("我了解风险，确认安装"), dialog().getByRole("button", { name: /确认安装/ })], { crop: dialog() });
 
 // 4. Installed: HaryAI's Settings.
 await dialog().getByRole("button", { name: /确认安装/ }).click();
@@ -100,13 +100,13 @@ await wait(1200);
 const keyInput = dialog().locator("input").first();
 await keyInput.fill(KEY);
 const sync = dialog().getByRole("button", { name: /保存并同步模型/ });
-await shot(page, file("填key"), [keyInput, sync]);
+await shot(page, file("填key"), [keyInput, sync], { crop: dialog() });
 
 // 6. Synced.
 await sync.click();
 const synced = dialog().getByText(/已同步/);
 await synced.waitFor({ timeout: 60000 });
-await shot(page, file("已同步"), [synced]);
+await shot(page, file("已同步"), [synced], { crop: dialog() });
 
 // 7. Model configuration: HaryAI's channel, Fetch models (for manual setups
 // and model updates).
