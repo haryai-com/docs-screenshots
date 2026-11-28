@@ -67,13 +67,13 @@ if (lang === "zh") {
   await wait(1500);
 }
 
-/** Opens an import link, switches after import, imports. */
-async function importLink(link, mark) {
+/** Opens an import link, sets "switch to it after import", imports. */
+async function importLink(link, mark, switchAfter = true) {
   spawn(exe, [link], { detached: true, stdio: "ignore" }).unref();
   await dialog().getByRole("switch").first().waitFor({ timeout: 30000 });
   await wait(800);
   const toggle = dialog().getByRole("switch").first();
-  await toggle.click();
+  if (((await toggle.getAttribute("aria-checked")) === "true") !== switchAfter) await toggle.click();
   await wait(600);
   const importButton = dialog().getByRole("button").last();
   if (mark) await shot(page, file(mark), [toggle, importButton], { crop: dialog() });
@@ -107,29 +107,32 @@ await appPage("Codex", "codex-in-use");
 // Claude Code and Claude Desktop take theirs the same way.
 await importLink(links.claude);
 await appPage("Claude Code", "claude-code-in-use");
-// Claude Desktop takes HaryAI only in routing mode (its menu wants claude-*
-// names, so CC Switch maps them through its local route): switch the page to
-// Routing first, or the import fails silently ("switch Claude Desktop to the
-// routing mode first", CC Switch 4.0.44's log): the Routing tab, then
-// Start routing.
+// Claude Desktop takes HaryAI only through CC Switch's local route (its menu
+// wants claude-* names, so CC Switch maps them): switching to it straight
+// after import fails silently ("switch Claude Desktop to the routing mode
+// first", CC Switch 4.0.44's log). So: import without switching, then the
+// Routing tab, Start routing, route to HaryAI.
+await importLink(links["claude-desktop"], "claude-desktop-import", false);
 await page.getByRole("button", { name: "Claude Desktop", exact: true }).first().click();
 await wait(1500);
 const routing = page.getByRole("tab", { name: /Routing|路由/ }).or(page.getByRole("button", { name: /^(Routing|路由)$/ })).first();
 await routing.click();
 await wait(1500);
-// Viewing the Routing tab isn't enough: start routing.
 const start = page.getByRole("button", { name: /开始路由|Start routing/i }).first();
 await shot(page, file("claude-desktop-routing"), [routing, start], { crop: { x: 0, y: 0, width: 1280, height: 320 } });
 await start.click();
-// It asks first; confirm.
 await dialog().waitFor({ timeout: 15000 });
 await wait(800);
+const routeTo = dialog().getByRole("combobox").first();
+await routeTo.click();
+await wait(600);
+await page.getByRole("option", { name: /HaryAI/ }).first().click();
+await wait(600);
 const confirmRouting = dialog().getByRole("button").last();
-await shot(page, file("claude-desktop-routing-confirm"), [confirmRouting], { crop: dialog() });
+await shot(page, file("claude-desktop-route-to"), [routeTo, confirmRouting], { crop: dialog() });
 await confirmRouting.click();
 await wait(3000);
-await importLink(links["claude-desktop"]);
-await appPage("Claude Desktop", "claude-desktop-in-use");
+await shot(page, file("claude-desktop-routed"), [await smallest("HaryAI", "haryai.com")], { crop: { x: 0, y: 0, width: 1280, height: 400 } });
 
 await browser.close().catch(() => {});
 console.log(`${n} screenshots in ${OUT}`);
