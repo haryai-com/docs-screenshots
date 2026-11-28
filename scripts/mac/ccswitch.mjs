@@ -18,7 +18,7 @@ const zh = lang === "zh";
 const T = {
   gotIt: zh ? /知道了|Got it/ : "Got it",
   settings: zh ? /设置|Settings/ : "Settings",
-  switchAfter: zh ? "导入后立即切换" : "Switch to this provider after import",
+  switchAfter: zh ? "导入后立即切换" : /switch to this provider after import/i,
   title: zh ? "确认导入供应商" : "Confirm Import Provider",
   import: zh ? /^导入$/ : /^Import$/,
   inUse: zh ? "使用中" : "In use",
