@@ -72,6 +72,25 @@ export function screenSize() {
   const [w, h] = execFileSync("osascript", ["-e", 'tell application "Finder" to get bounds of window of desktop']).toString().split(",").map((v) => Number(v.trim())).slice(2);
   return { width: w, height: h };
 }
+/** The panel (dialog, card) a point sits on: the box of the background
+ *  colour reached from it, so a shot can be cut at the dialog's edge. */
+export function panel(at, file = snap()) {
+  const py = `
+from PIL import Image, ImageDraw
+import json, sys
+im = Image.open(sys.argv[1]).convert("RGB")
+x, y = int(sys.argv[2]), int(sys.argv[3])
+ImageDraw.floodfill(im, (x, y), (255, 0, 255), thresh=10)
+mask = Image.eval(im.split()[1], lambda g: 255 if g == 0 else 0)
+r, b = im.split()[0], im.split()[2]
+from PIL import ImageChops
+m = ImageChops.multiply(ImageChops.multiply(mask, Image.eval(r, lambda v: 255 if v == 255 else 0)), Image.eval(b, lambda v: 255 if v == 255 else 0))
+x0, y0, x1, y1 = m.getbbox()
+print(json.dumps({"x": x0, "y": y0, "width": x1 - x0, "height": y1 - y0}))`;
+  return JSON.parse(execFileSync("python3", ["-c", py, file, String(Math.round(at.x)), String(Math.round(at.y))]).toString());
+}
+/** A point just left of a line of text: the background it sits on. */
+export const leftOf = (line, dx = 6) => ({ x: line.x - dx, y: line.y + line.height / 2 });
 /** A box around several. */
 export function around(...bs) {
   const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y));

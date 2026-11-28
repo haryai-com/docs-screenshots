@@ -23,8 +23,10 @@ jobs:
         run: |
           defaults write -g AppleLanguages -array zh-Hans en
           defaults write -g AppleLocale zh_CN
+          # System dialogs (Gatekeeper's) take the system language, and the
+          # agent that shows them reads it when it starts.
+          sudo languagesetup -langspec zh-Hans || true
           killall CoreServicesUIAgent cfprefsd 2>/dev/null || true
-          # System dialogs (Gatekeeper's) stay in English until a new login.
       - name: Download and open, as a browser download
         timeout-minutes: 8
         env: { GH_TOKEN: "${{ github.token }}" }

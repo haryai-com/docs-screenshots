@@ -8,7 +8,7 @@
 // Gatekeeper asks first. CCSWITCH_LINKS: the three import links.
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import { around, button, click, colourAt, find, grow, read, shot, sleep, windowOf } from "./screen.mjs";
+import { around, button, click, colourAt, find, grow, leftOf, panel, read, shot, sleep, windowOf } from "./screen.mjs";
 
 const lang = process.argv[2] ?? "en";
 const links = JSON.parse(process.env.CCSWITCH_LINKS ?? "{}");
@@ -36,7 +36,7 @@ const win = () => windowOf("cc-switch");
 {
   const open = button(await find(/^(Open|打开)$/, { wait: 60000, last: true }));
   const question = await find(/downloaded from the Internet|从互联网下载/);
-  shot(file("gatekeeper"), [open], grow(around(question, open), 140));
+  shot(file("gatekeeper"), [open], grow(panel(leftOf(question)), 14));
   click(open);
   await sleep(6000);
 }
@@ -84,7 +84,7 @@ async function importLink(link, mark, switchAfter = true) {
   }
   if (mark) {
     const title = await find(T.title);
-    shot(file(mark), [toggle, importButton], grow(around(title, importButton, toggle), 20));
+    shot(file(mark), [toggle, importButton], grow(panel(leftOf(title)), 14));
   }
   click(importButton);
   await sleep(3000);
@@ -128,7 +128,7 @@ await sleep(800);
 click(await find("HaryAI", { within: { x: dropdown.x, y: dropdown.y, width: 600, height: 300 } }));
 await sleep(800);
 const confirm = button(await find(T.start, { last: true }));
-shot(file("claude-desktop-route-to"), [dropdown, confirm], grow(around(routeTo, confirm, dropdown), 50));
+shot(file("claude-desktop-route-to"), [dropdown, confirm], grow(panel(leftOf(routeTo)), 14));
 click(confirm);
 await sleep(3000);
 await appPage("Claude Desktop", "claude-desktop-routed", T.routed);
