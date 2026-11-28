@@ -5,7 +5,7 @@
 // afterwards (mark.py). Screen points are image pixels: the runner's display
 // has no HiDPI mode.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -28,11 +28,15 @@ export function read(file = snap()) {
 export async function find(want, { within, wait = 10000, last = false } = {}) {
   const until = Date.now() + wait;
   for (;;) {
-    const { lines } = read();
+    const { file, lines } = read();
     const hits = lines.filter((l) => (want instanceof RegExp ? want.test(l.text) : l.text.includes(want)) &&
       (!within || (l.x >= within.x && l.y >= within.y && l.x + l.width <= within.x + within.width && l.y + l.height <= within.y + within.height)));
     if (hits.length) return last ? hits[hits.length - 1] : hits[0];
-    if (Date.now() > until) throw new Error(`not on screen: ${want} (read: ${lines.map((l) => l.text).join(" / ").slice(0, 600)})`);
+    if (Date.now() > until) {
+      mkdirSync("out", { recursive: true });
+      copyFileSync(file, "out/not-found.png");
+      throw new Error(`not on screen: ${want} (screen in out/not-found.png; read: ${lines.map((l) => l.text).join(" / ")})`);
+    }
     await sleep(1000);
   }
 }
