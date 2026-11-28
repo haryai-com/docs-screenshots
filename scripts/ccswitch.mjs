@@ -107,6 +107,16 @@ await appPage("Codex", "codex-in-use");
 // Claude Code and Claude Desktop take theirs the same way.
 await importLink(links.claude);
 await appPage("Claude Code", "claude-code-in-use");
+// Claude Desktop takes HaryAI only in routing mode (its menu wants claude-*
+// names, so CC Switch maps them through its local route): switch the page to
+// Routing first, or the import fails silently ("switch Claude Desktop to the
+// routing mode first", CC Switch 4.0.44's log).
+await page.getByRole("button", { name: "Claude Desktop", exact: true }).first().click();
+await wait(1500);
+const routing = page.getByRole("tab", { name: /Routing|路由/ }).or(page.getByRole("button", { name: /^(Routing|路由)$/ })).first();
+await shot(page, file("claude-desktop-routing"), [routing], { crop: { x: 0, y: 0, width: 1280, height: 320 } });
+await routing.click();
+await wait(1500);
 await importLink(links["claude-desktop"]);
 await appPage("Claude Desktop", "claude-desktop-in-use");
 
