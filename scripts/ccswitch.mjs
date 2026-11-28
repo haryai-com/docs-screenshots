@@ -17,6 +17,8 @@ const [exe, lang = "en"] = process.argv.slice(2);
 const links = JSON.parse(process.env.CCSWITCH_LINKS ?? "{}");
 if (!exe || !links.codex) throw new Error("usage: CCSWITCH_LINKS=… node scripts/ccswitch.mjs <cc-switch.exe> <en|zh>");
 const OUT = `out/ccswitch/${lang}`;
+/** What a provider card says when it is the one in use. */
+const IN_USE = lang === "zh" ? "使用中" : "In use";
 mkdirSync(OUT, { recursive: true });
 
 spawn(exe, [], { detached: true, stdio: "ignore" }).unref();
@@ -79,11 +81,19 @@ async function importLink(link, mark) {
   await wait(3000);
 }
 
-/** The app's page in the sidebar, with HaryAI's card marked. */
+/** The app's page in the sidebar, with HaryAI's card (in use) marked, cut
+ *  below the card so the empty page doesn't fill the shot. */
 async function appPage(app, name) {
-  await page.getByRole("button", { name: app, exact: true }).first().click();
-  await wait(2000);
-  await shot(page, file(name), [await smallest("HaryAI", "haryai.com")]);
+  try {
+    await page.getByRole("button", { name: app, exact: true }).first().click({ timeout: 15000 });
+    await wait(2000);
+    const card = await smallest("HaryAI", "haryai.com", IN_USE);
+    await shot(page, file(name), [card], { crop: { x: 0, y: 0, width: 1280, height: Math.min(900, card.y + card.height + 120) } });
+  } catch (e) {
+    await page.screenshot({ path: `${OUT}/debug-${name}.png` });
+    console.log("debug", name, JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("[role=dialog] button, [role=alertdialog] button")].map((b) => b.innerText))), await page.evaluate(() => document.querySelector("[role=dialog],[role=alertdialog]")?.innerText?.slice(0, 600)));
+    throw e;
+  }
 }
 
 // Codex: the import dialog, then the provider in use.

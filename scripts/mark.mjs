@@ -36,13 +36,13 @@ export async function around(a, b) {
 }
 
 /** Shoot `file` with `targets` (Locators, ElementHandles or boxes) marked;
- *  with `crop` (a Locator, e.g. a dialog), only the region around it, so a
+ *  with `crop` (a Locator, e.g. a dialog, or a box), only the region around it, so a
  *  small dialog isn't lost in a dimmed window. */
 export async function shot(page, file, targets = [], { crop } = {}) {
   await view(page);
   let clip;
   if (crop) {
-    const c = await crop.boundingBox();
+    const c = "width" in crop ? crop : await crop.boundingBox();
     const pad = 56;
     const x = Math.max(0, c.x - pad), y = Math.max(0, c.y - pad);
     clip = { x, y, width: Math.min(VIEW.width, c.x + c.width + pad) - x, height: Math.min(VIEW.height, c.y + c.height + pad) - y };
