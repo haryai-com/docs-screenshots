@@ -1,0 +1,29 @@
+name: ccswitch
+# Marked screenshots of CC Switch taking HaryAI's import links on Windows
+# (scripts/ccswitch.mjs), in English and in Chinese, each from a fresh
+# install; nothing is generated. The artifacts hold out/ccswitch/<lang>/*.png.
+on: workflow_dispatch
+jobs:
+  shots:
+    runs-on: windows-latest
+    strategy:
+      matrix: { lang: [en, zh] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i playwright-core@1
+      - name: CC Switch
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}", MSYS_NO_PATHCONV: "1" }
+        run: |
+          gh release download -R farion1231/cc-switch -p '*-Windows-Portable.zip' -D dl
+          mkdir -p apps/ccswitch && unzip -q dl/CC-Switch-*.zip -d apps/ccswitch
+          for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v cc-switch.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
+      - name: Shots
+        shell: bash
+        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}" }
+        run: node scripts/ccswitch.mjs apps/ccswitch/cc-switch.exe ${{ matrix.lang }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "ccswitch-${{ matrix.lang }}", path: out }
