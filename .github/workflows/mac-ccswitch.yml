@@ -21,6 +21,7 @@ jobs:
           defaults write -g AppleLanguages -array zh-Hans en
           defaults write -g AppleLocale zh_CN
           killall CoreServicesUIAgent cfprefsd 2>/dev/null || true
+          # System dialogs (Gatekeeper's) stay in English until a new login.
       - name: Download and open, as a browser download
         timeout-minutes: 8
         env: { GH_TOKEN: "${{ github.token }}" }
@@ -31,12 +32,9 @@ jobs:
           # What a browser marks a download with: Gatekeeper checks it on first open.
           xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" apps/*.app
           mkdir -p out/ccswitch-mac/${{ matrix.lang }}
-          echo "$(date +%T) open"; t 60 open apps/*.app || echo "open: $?"
-          sleep 8
-          echo "$(date +%T) capture"; t 30 screencapture -x out/ccswitch-mac/${{ matrix.lang }}/00-first-open.png || echo "capture: $?"
-          echo "$(date +%T) ocr build"; t 300 swiftc -O scripts/mac/ocr.swift -o ocr || echo "swiftc: $?"
-          echo "$(date +%T) ocr"; t 60 ./ocr out/ccswitch-mac/${{ matrix.lang }}/00-first-open.png | head -c 1500 || true
-          echo "$(date +%T) done"
+          # open waits for Gatekeeper's question, which the script answers.
+          (open apps/*.app &)
+          echo "$(date +%T) opened"
       - name: Shots
         timeout-minutes: 15
         env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}" }

@@ -4,8 +4,8 @@
 //
 //   node scripts/mac/ccswitch.mjs <en|zh>
 //
-// The app is already open (the workflow opens it the way a download is
-// opened, Gatekeeper and all). CCSWITCH_LINKS: the three import links.
+// The workflow has just opened the app the way a download is opened, so
+// Gatekeeper asks first. CCSWITCH_LINKS: the three import links.
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { around, click, colourAt, find, grow, read, shot, sleep, windowOf } from "./screen.mjs";
@@ -30,6 +30,15 @@ const T = {
 let n = 0;
 const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
 const win = () => windowOf("cc-switch");
+
+// Gatekeeper's question on the first open of a download: Open.
+{
+  const open = await find(/^(Open|打开)$/, { wait: 60000, last: true });
+  const question = await find(/downloaded from the Internet|从互联网下载/);
+  shot(file("gatekeeper"), [open], grow(around(question, open), 140));
+  click(open);
+  await sleep(6000);
+}
 
 // The welcome note.
 await find(T.gotIt, { wait: 30000 }).then(click).catch(() => {});
