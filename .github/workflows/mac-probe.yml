@@ -1,0 +1,25 @@
+name: mac-probe
+# Can a macOS runner open a desktop app, screenshot it and click it through
+# the accessibility API? (WKWebView has no DevTools port to drive.)
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: macos-latest
+    steps:
+      - name: CC Switch
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download -R farion1231/cc-switch -p '*-macOS.zip' -D dl
+          mkdir -p apps && ditto -x -k dl/*.zip apps && ls apps
+          xattr -dr com.apple.quarantine apps/*.app || true
+          open apps/*.app
+          sleep 15
+          mkdir -p out
+          screencapture -x out/screen.png || echo "screencapture failed"
+          osascript -e 'tell application "System Events" to get name of every process whose background only is false' > out/processes.txt 2>&1 || true
+          osascript -e 'tell application "System Events" to tell (first process whose name contains "CC") to get {name, position of window 1, size of window 1}' > out/window.txt 2>&1 || true
+          osascript -e 'tell application "System Events" to tell (first process whose name contains "CC") to get entire contents of window 1' > out/ax.txt 2>&1 || true
+          head -c 3000 out/ax.txt; cat out/window.txt out/processes.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac, path: out }
