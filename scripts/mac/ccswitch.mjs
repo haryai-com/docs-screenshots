@@ -44,7 +44,7 @@ const win = () => windowOf("cc-switch");
 await find(T.gotIt, { wait: 30000 }).then(click).catch(() => {});
 await sleep(1000);
 // A bigger window than the default 1000 x 650, so dialogs show whole.
-execFileSync("osascript", ["-e", 'tell application "System Events" to tell process "cc-switch" to set {position, size} of window 1 to {{40, 40}, {1200, 900}}']);
+execFileSync("osascript", ["-e", 'tell application "System Events" to tell process "cc-switch"', "-e", "set position of window 1 to {40, 40}", "-e", "set size of window 1 to {1200, 900}", "-e", "end tell"]);
 await sleep(1500);
 
 // The interface in the guide's language (it follows the system's; if not,
