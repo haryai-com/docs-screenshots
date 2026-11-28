@@ -3,7 +3,18 @@
 // number in order. Drawn into the page from the elements' own positions, so a
 // re-run after the app moves things still lands on them.
 
+import { writeFileSync } from "node:fs";
+
 const RED = "#ef2323";
+
+/** A screenshot at the size and scale set by Emulation.setDeviceMetricsOverride
+ *  (Playwright's own screenshot of an attached app uses the window's size). */
+async function capture(page, file) {
+  const s = await page.context().newCDPSession(page);
+  const { data } = await s.send("Page.captureScreenshot", { format: "png" });
+  await s.detach();
+  writeFileSync(file, Buffer.from(data, "base64"));
+}
 
 /** The box around two elements (a menu from its first row to its last). */
 export async function around(a, b) {
@@ -65,6 +76,6 @@ export async function shot(page, file, targets = []) {
     },
     { boxes, RED },
   );
-  await page.screenshot({ path: file });
+  await capture(page, file);
   await page.evaluate(() => document.getElementById("__marks")?.remove());
 }
