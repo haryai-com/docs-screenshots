@@ -28,8 +28,20 @@ jobs:
           osascript -e 'tell application "System Events" to get name of every process whose background only is false' > out/processes.txt 2>&1 || true
           osascript -e 'tell application "System Events" to tell (first process whose name contains "CC") to get {name, position of window 1, size of window 1}' > out/window.txt 2>&1 || true
           osascript -e 'tell application "System Events" to tell (first process whose name contains "CC") to get entire contents of window 1' > out/ax.txt 2>&1 || true
-          osascript -e 'tell application "System Events" to tell process "cc-switch" to click (first button of entire contents of window 1 whose description is "Got it" or name is "Got it")' > out/click.txt 2>&1 || true
+          brew install cliclick >/dev/null 2>&1 || true
+          {
+            osascript -e 'tell application "System Events" to count windows of process "cc-switch"'
+            osascript -e 'tell application "System Events" to get name of every UI element of process "cc-switch"'
+            osascript -e 'tell application "System Events" to set value of attribute "AXEnhancedUserInterface" of process "cc-switch" to true'
+            osascript -e 'tell application "System Events" to count windows of process "cc-switch"'
+            osascript -e 'tell application "CC Switch" to activate'
+            osascript -e 'tell application "System Events" to get {position, size} of window 1 of process "cc-switch"'
+          } > out/ax2.txt 2>&1 || true
+          system_profiler SPDisplaysDataType | grep -i resolution > out/display.txt || true
+          # "Got it" sits at (678, 516) in the 1024x768 screenshot.
+          cliclick c:678,516 > out/click.txt 2>&1 || true
           sleep 2; screencapture -x out/after-click.png || true
+          cat out/ax2.txt out/display.txt out/click.txt
           head -c 3000 out/ax.txt; cat out/window.txt out/processes.txt out/click.txt
       - uses: actions/upload-artifact@v4
         if: always()
