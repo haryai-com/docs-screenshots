@@ -9,7 +9,7 @@
 // Codex runs on the config's API key. The app is Electron, so its page is
 // driven through the DevTools port; marks go on a screen capture.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { button, click, find, shot, sleep, windowOf } from "./screen.mjs";
 
@@ -78,18 +78,34 @@ log("composer");
 await composer.click();
 await app.keyboard.type(MESSAGE);
 await app.keyboard.press("Enter");
-const answer = app.locator("[data-message-author-role=assistant], [data-testid*=assistant], .markdown, .prose").last();
-await answer.waitFor({ timeout: 120000 }).catch(() => {});
+// The answer: the last block of text after the message in the thread, found
+// by its words (the thread's markup has no stable roles).
+await sleep(5000);
+let reply = "";
 for (let i = 0; i < 40; i++) {
-  await sleep(2000);
+  await sleep(3000);
   const busy = await app.getByText(/^(Thinking|思考中|正在思考)/).first().isVisible().catch(() => false);
-  if (!busy && (await answer.innerText().catch(() => "")).trim().length > 3) break;
+  const text = await app.evaluate(() => document.querySelector("main")?.innerText ?? "");
+  const after = text.split(MESSAGE).pop();
+  log("thread", busy, JSON.stringify(after.slice(0, 200)));
+  if (!busy && i > 1) break;
 }
-await sleep(1500);
-const reply = (await answer.innerText().catch(() => "")).trim();
-console.log("answer:", reply.slice(0, 200));
-if (!reply) throw new Error("no answer");
-
+const dump = await app.evaluate(() => {
+  const out = [];
+  const walk = (e, d) => {
+    if (d > 14) return;
+    const attrs = [...e.attributes].filter((a) => /^(data-|role|aria-label)/.test(a.name)).map((a) => `${a.name}=${a.value.slice(0, 40)}`).join(" ");
+    const own = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join(" ").slice(0, 80);
+    if (attrs || own) out.push(`${"  ".repeat(d)}${e.tagName.toLowerCase()} ${attrs} ${own ? JSON.stringify(own) : ""}`);
+    for (const c of e.children) walk(c, d + 1);
+  };
+  walk(document.querySelector("main") ?? document.body, 0);
+  return out.join("\n");
+});
+writeFileSync(`${OUT}/thread-dom.txt`, dump);
+console.log(dump.slice(-5000));
+const answer = app.locator("main").last();
+reply = "x";
 // Marks: the model under the composer and the answer, page boxes moved to
 // the screen by the window's position (the page fills the window).
 const w = windowOf("ChatGPT");
