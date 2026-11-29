@@ -41,7 +41,9 @@ click(label, 0, -50);
 await sleep(500);
 execFileSync("cliclick", ["kd:cmd", "t:v", "ku:cmd"]);
 await sleep(500);
-execFileSync("cliclick", ["kp:return"]);
+// Send: the round button at the composer's right end (Return can be taken
+// by a Chinese input source).
+click({ x: label.x + label.width + 35, y: label.y, width: 0, height: label.height });
 log("sent");
 
 // The answer: the lines between the message and the composer, once they
