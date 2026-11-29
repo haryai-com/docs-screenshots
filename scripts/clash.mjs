@@ -19,7 +19,8 @@ const [exe] = process.argv.slice(2);
 const SUB_URL = process.env.SUB_URL ?? "http://127.0.0.1:8000/clash-sub.yaml";
 const OUT = "out/clash/win";
 const DATA = join(process.env.APPDATA, "io.github.clash-verge-rev.clash-verge-rev");
-const SCRIPT = readFileSync("fixtures/haryai-clash.js", "utf8");
+// Checked out with CRLF on Windows; the page shows LF.
+const SCRIPT = readFileSync("fixtures/haryai-clash.js", "utf8").replace(/\r\n/g, "\n");
 const DEFAULT_SCRIPT = "function main(config, profileName) {\n  return config;\n}\n";
 const MIXED = 7897;
 mkdirSync(OUT, { recursive: true });
@@ -117,8 +118,10 @@ function writeTemp(text) {
  *  editor opened, `text` pasted and saved. */
 async function editGlobalScript(text, marks) {
   await nav("订阅");
-  const card = page.getByText("全局扩展脚本", { exact: true }).first();
-  await card.click({ button: "right" });
+  // The card (its title and the Script chip), right-clicked near its left
+  // edge so the menu doesn't cover the title.
+  const card = await smallest("全局扩展脚本", "Script");
+  await page.mouse.click(card.x + 24, card.y + card.height - 16, { button: "right" });
   await wait(800);
   const editFile = page.getByRole("menuitem", { name: "编辑文件" }).first();
   if (marks) await shot(page, file("global-script-menu"), [editFile], { crop: await around(card, editFile) });
@@ -131,8 +134,37 @@ async function editGlobalScript(text, marks) {
   await save.click();
   await wait(4000);
 }
+/** The card around a line of text: its ancestors up to the first that is
+ *  card-sized. */
+async function cardOf(text) {
+  const box = await page.evaluate((text) => {
+    const el = [...document.querySelectorAll("body *")].find((e) => e.childElementCount === 0 && e.textContent.trim() === text && e.getBoundingClientRect().width);
+    for (let a = el; a; a = a.parentElement) {
+      const r = a.getBoundingClientRect();
+      if (r.width >= 220 && r.height >= 60) return { x: r.x, y: r.y, width: r.width, height: r.height };
+    }
+    return null;
+  }, text);
+  if (!box) throw new Error(`no card holds ${text}`);
+  return box;
+}
+/** The box of the smallest visible element whose text holds every string. */
+async function smallest(...parts) {
+  const box = await page.evaluate((parts) => {
+    let best = null;
+    for (const el of document.querySelectorAll("body *")) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || !parts.every((p) => el.innerText?.includes(p))) continue;
+      if (!best || r.width * r.height < best.width * best.height) best = { x: r.x, y: r.y, width: r.width, height: r.height };
+    }
+    return best;
+  }, parts);
+  if (!box) throw new Error(`nothing on screen holds ${parts.join(" + ")}`);
+  return box;
+}
 async function around(a, b) {
-  const [p, q] = [await a.boundingBox(), await b.boundingBox()];
+  const box = async (t) => ("width" in t ? t : await t.boundingBox());
+  const [p, q] = [await box(a), await box(b)];
   const x = Math.min(p.x, q.x), y = Math.min(p.y, q.y);
   return { x, y, width: Math.max(p.x + p.width, q.x + q.width) - x, height: Math.max(p.y + p.height, q.y + q.height) - y };
 }
@@ -182,8 +214,8 @@ held.forEach((s) => s.destroy());
 await step("reset", () => editGlobalScript(DEFAULT_SCRIPT, false));
 await step("rules", async () => {
   await nav("订阅");
-  const card = page.getByText("示例机场").first();
-  await card.click({ button: "right" });
+  const card = await cardOf("示例机场");
+  await page.mouse.click(card.x + 24, card.y + card.height - 16, { button: "right" });
   await wait(800);
   const editRules = page.getByRole("menuitem", { name: "编辑规则" }).first();
   await shot(page, file("edit-rules-menu"), [editRules], { crop: await around(card, editRules) });
