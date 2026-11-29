@@ -20,7 +20,7 @@ const tryClick = (want, wait = 3000) => find(want, { wait, last: true }).then((b
 // CC Switch stays running but out of the way.
 execFileSync("osascript", ["-e", 'tell application "System Events" to set visible of process "cc-switch" to false']);
 // open waits for Gatekeeper's question: run it in the background.
-spawn("open", ["-a", "ChatGPT"], { detached: true, stdio: "ignore" }).unref();
+spawn("open", ["-a", "ChatGPT", "--args", "--remote-debugging-port=9333"], { detached: true, stdio: "ignore" }).unref();
 await tryClick(/^(Open|打开)$/, 30000);
 await sleep(8000);
 keep("first");
@@ -45,3 +45,19 @@ if (await tryClick(/^Custom/, 5000)) { await sleep(2000); keep("model-menu"); }
 if (await tryClick(/^Custom/, 3000)) { await sleep(2000); keep("model-list"); }
 await sleep(5000);
 keep("model-list-later");
+
+// Inside the app (Electron's DevTools port): what the model menu holds, and
+// what the page logged.
+const { chromium } = await import("playwright-core");
+const version = await fetch("http://127.0.0.1:9333/json/version").then((r) => r.json()).catch((e) => String(e));
+console.log("== devtools", JSON.stringify(version).slice(0, 300));
+if (typeof version === "object") {
+  const browser = await chromium.connectOverCDP("http://127.0.0.1:9333");
+  for (const ctx of browser.contexts()) for (const page of ctx.pages()) {
+    console.log("== page", page.url());
+    page.on("console", (m) => console.log("console", m.type(), m.text().slice(0, 300)));
+    const menus = await page.evaluate(() => [...document.querySelectorAll("[role=menu],[role=listbox],[role=dialog],[data-radix-popper-content-wrapper]")].map((e) => e.outerHTML.slice(0, 3000)));
+    console.log("== menus", JSON.stringify(menus).slice(0, 6000));
+  }
+  await sleep(3000);
+}

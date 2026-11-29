@@ -30,6 +30,7 @@ jobs:
         timeout-minutes: 10
         run: |
           brew install --cask chatgpt >/dev/null
+          npm i --no-save playwright-core@1 >/dev/null
           ls /Applications | grep -i chat
           xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" /Applications/ChatGPT.app
           node scripts/mac/codex-probe.mjs
