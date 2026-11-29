@@ -46,18 +46,27 @@ if (await tryClick(/^Custom/, 3000)) { await sleep(2000); keep("model-list"); }
 await sleep(5000);
 keep("model-list-later");
 
-// Inside the app (Electron's DevTools port): what the model menu holds, and
-// what the page logged.
+// Inside the app (Electron's DevTools port): the model menu as the page has
+// it, and the page's errors.
 const { chromium } = await import("playwright-core");
-const version = await fetch("http://127.0.0.1:9333/json/version").then((r) => r.json()).catch((e) => String(e));
-console.log("== devtools", JSON.stringify(version).slice(0, 300));
-if (typeof version === "object") {
-  const browser = await chromium.connectOverCDP("http://127.0.0.1:9333");
-  for (const ctx of browser.contexts()) for (const page of ctx.pages()) {
-    console.log("== page", page.url());
-    page.on("console", (m) => console.log("console", m.type(), m.text().slice(0, 300)));
-    const menus = await page.evaluate(() => [...document.querySelectorAll("[role=menu],[role=listbox],[role=dialog],[data-radix-popper-content-wrapper]")].map((e) => e.outerHTML.slice(0, 3000)));
-    console.log("== menus", JSON.stringify(menus).slice(0, 6000));
-  }
-  await sleep(3000);
-}
+const browser = await chromium.connectOverCDP("http://127.0.0.1:9333");
+const page = browser.contexts()[0].pages().find((p) => p.url().startsWith("app://")) ?? browser.contexts()[0].pages()[0];
+page.on("console", (m) => m.type() !== "debug" && console.log("console", m.type(), m.text().slice(0, 400)));
+await page.keyboard.press("Escape");
+await sleep(800);
+const menuText = () => page.evaluate(() => [...document.querySelectorAll("[role=menu],[role=listbox]")].filter((e) => e.offsetParent).map((e) => e.innerText).join("\n---\n"));
+await page.getByText("Custom", { exact: true }).last().click();
+await sleep(1500);
+console.log("== menu 1:", await menuText());
+await page.getByRole("menuitem").filter({ hasText: "Custom" }).last().click().catch((e) => console.log("no submenu", String(e).slice(0, 200)));
+await sleep(3000);
+console.log("== menu 2:", await menuText());
+const st = await page.evaluate(async () => {
+  const out = {};
+  for (const k of Object.keys(window)) if (/query|codex|electron/i.test(k)) out[k] = typeof window[k];
+  return out;
+});
+console.log("== globals", JSON.stringify(st).slice(0, 800));
+await page.screenshot({ path: "out/codex-probe/devtools-menu.png" });
+await browser.close().catch(() => {});
+process.exit(0);
