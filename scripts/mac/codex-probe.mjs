@@ -68,5 +68,25 @@ const html = await page.evaluate(() => [...document.querySelectorAll("[role=menu
 writeFileSync("out/codex-probe/menu.html", html);
 console.log("== html", html.length);
 await page.screenshot({ path: "out/codex-probe/devtools-menu.png" });
+
+// One short message (the user agreed to this one paid request): does it reach
+// HaryAI, and does an answer come back?
+await page.keyboard.press("Escape");
+await sleep(800);
+const box = page.locator('[contenteditable="true"], textarea').last();
+await box.click();
+await page.keyboard.type("hi, reply with one short sentence");
+await sleep(500);
+await page.keyboard.press("Enter");
+const t0 = Date.now();
+for (; Date.now() - t0 < 120000; ) {
+  await sleep(5000);
+  const text = await page.evaluate(() => document.querySelector("main")?.innerText ?? document.body.innerText);
+  if (/reply with one short sentence/.test(text) && text.split("reply with one short sentence")[1].trim().length > 20) break;
+}
+await sleep(3000);
+console.log("== conversation:", (await page.evaluate(() => document.querySelector("main")?.innerText ?? document.body.innerText)).slice(0, 2500));
+keep("after-message");
+await page.screenshot({ path: "out/codex-probe/devtools-after-message.png" });
 await browser.close().catch(() => {});
 process.exit(0);
