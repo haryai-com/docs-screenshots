@@ -61,12 +61,11 @@ console.log("== menu 1:", await menuText());
 await page.getByRole("menuitem").filter({ hasText: "Custom" }).last().click().catch((e) => console.log("no submenu", String(e).slice(0, 200)));
 await sleep(3000);
 console.log("== menu 2:", await menuText());
-const st = await page.evaluate(async () => {
-  const out = {};
-  for (const k of Object.keys(window)) if (/query|codex|electron/i.test(k)) out[k] = typeof window[k];
-  return out;
-});
-console.log("== globals", JSON.stringify(st).slice(0, 800));
+const items = await page.evaluate(() => [...document.querySelectorAll("[role=menu] [role=menuitem],[role=menu] [role=option],[role=menu] input,[role=menu] [aria-label]")].map((e) => `${e.tagName} role=${e.getAttribute("role")} label=${e.getAttribute("aria-label")} disabled=${e.getAttribute("aria-disabled")} text=${(e.innerText || e.value || "").replace(/\s+/g, " ").slice(0, 120)}`));
+console.log("== items\n" + items.join("\n"));
+const html = await page.evaluate(() => [...document.querySelectorAll("[role=menu]")].map((e) => e.outerHTML.replace(/<svg.*?<\/svg>/gs, "<svg/>").replace(/ class="[^"]*"/g, "")).join("\n=====\n"));
+writeFileSync("out/codex-probe/menu.html", html);
+console.log("== html", html.length);
 await page.screenshot({ path: "out/codex-probe/devtools-menu.png" });
 await browser.close().catch(() => {});
 process.exit(0);
