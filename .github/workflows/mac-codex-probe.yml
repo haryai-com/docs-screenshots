@@ -33,6 +33,12 @@ jobs:
           ls /Applications | grep -i chat
           xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" /Applications/ChatGPT.app
           node scripts/mac/codex-probe.mjs
+      - name: Codex logs
+        if: always()
+        run: |
+          ls -la ~/.codex ~/.codex/log 2>/dev/null || true
+          grep -rhai "catalog\|/models\|haryai" ~/.codex/log ~/Library/Logs/com.openai.* 2>/dev/null | sed -E 's/(Bearer |sk-)[A-Za-z0-9._-]+/\1…/g' | tail -60 || true
+          for db in ~/.codex/*.sqlite; do [ -f "$db" ] && sqlite3 "$db" ".tables" && sqlite3 "$db" "select * from logs where message like '%catalog%' or message like '%models%' order by rowid desc limit 40" 2>/dev/null | sed -E 's/(Bearer |sk-)[A-Za-z0-9._-]+/\1…/g' | cut -c1-400; done || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: mac-codex-probe, path: out }

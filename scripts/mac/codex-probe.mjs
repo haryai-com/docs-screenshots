@@ -36,7 +36,12 @@ for (let i = 0; i < 12; i++) {
 }
 await sleep(2000);
 keep("landed");
+// Time for the model catalog to arrive.
+await sleep(30000);
+keep("after-30s");
 // The model menu, at the composer's right end.
 if (await tryClick(/^Custom/, 5000)) { await sleep(2000); keep("model-menu"); }
 // Under the effort slider: the model, opening the model list.
 if (await tryClick(/^Custom/, 3000)) { await sleep(2000); keep("model-list"); }
+await sleep(5000);
+keep("model-list-later");
