@@ -1,0 +1,62 @@
+// Claude Desktop on macOS answering on HaryAI through CC Switch's local route
+// (scripts/mac/ccswitch.mjs has routed it): opened the way a download is,
+// one short message sent, the answer shot with the model marked
+// (out/claude-mac/<lang>/NN-name.png). No sign-in: CC Switch puts Claude
+// Desktop in its gateway mode. Claude refuses a DevTools port, so this reads
+// the screen like the CC Switch script. One real request (about $0.003).
+//
+//   node scripts/mac/claude.mjs <en|zh>
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { around, button, click, find, grow, read, shot, sleep, windowOf } from "./screen.mjs";
+
+const lang = process.argv[2] ?? "en";
+const zh = lang === "zh";
+const OUT = `out/claude-mac/${lang}`;
+mkdirSync(OUT, { recursive: true });
+let n = 0;
+const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
+const MESSAGE = zh ? "你好，用一句话回复我" : "Hi, reply in one sentence";
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+
+execFileSync("osascript", ["-e", 'tell application "System Events" to set visible of process "cc-switch" to false']);
+spawn("open", ["-a", "Claude"], { detached: true, stdio: "ignore" }).unref();
+await find(/^(Open|打开)$/, { wait: 20000, last: true }).then((b) => click(button(b)), () => {});
+// A download opened in place asks to move itself to Applications: not now.
+await find(/^(Not now|以后|暂不)$/, { wait: 30000, last: true }).then((b) => click(button(b)), () => {});
+// The composer shows the routed model's name under it.
+const label = await find(/^deepseek-/, { wait: 60000, last: true });
+log("ready", label.text);
+await sleep(2000);
+
+// The message: typed through the clipboard (any language), sent with Return.
+execFileSync("pbcopy", { input: MESSAGE });
+click(label, 0, -50);
+await sleep(500);
+execFileSync("cliclick", ["kd:cmd", "t:v", "ku:cmd"]);
+await sleep(500);
+execFileSync("cliclick", ["kp:return"]);
+log("sent");
+
+// The answer: the lines between the message and the composer, once they
+// stop changing.
+const w = windowOf("Claude");
+let prev = "", answer = [];
+for (let i = 0; i < 40; i++) {
+  await sleep(3000);
+  const { lines } = read();
+  const mine = lines.filter((l) => l.text.includes(MESSAGE.slice(0, 6)) && l.x > w.x + 300).pop();
+  const model = lines.filter((l) => /^deepseek-/.test(l.text)).pop();
+  if (!mine || !model) continue;
+  answer = lines.filter((l) => l.y > mine.y + mine.height + 4 && l.y < model.y - 60 && l.x > w.x + 300 && !l.text.includes(MESSAGE.slice(0, 6)));
+  const now = answer.map((l) => l.text).join(" ");
+  log("answer?", now.slice(0, 160));
+  if (now && now === prev) break;
+  prev = now;
+}
+if (!answer.length) throw new Error("no answer");
+const model = await find(/^deepseek-/, { last: true });
+shot(file("claude-answer"), [grow(around(...answer), 4), model], { x: w.x, y: w.y, width: w.width, height: w.height });
+
+console.log(`${n} screenshots in ${OUT}`);
+process.exit(0);

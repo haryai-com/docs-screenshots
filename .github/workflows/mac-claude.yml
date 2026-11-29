@@ -1,0 +1,46 @@
+name: mac-claude
+# Claude Desktop on macOS answering on HaryAI through CC Switch's route
+# (scripts/mac/claude.mjs), after CC Switch imports and routes it
+# (scripts/mac/ccswitch.mjs). No sign-in. One real request on the demo key
+# per language (about $0.003). Artifacts: out/claude-mac/<lang>/.
+on: workflow_dispatch
+jobs:
+  shots:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix: { lang: [en, zh] }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          brew install cliclick jakehilborn/jakehilborn/displayplacer >/dev/null
+          displayplacer "id:$(displayplacer list | awk '/Persistent screen id:/{print $4; exit}') res:1600x1200 hz:60 color_depth:7 scaling:off origin:(0,0) degree:0" || true
+          python3 -m pip install --break-system-packages -q pillow
+      - name: System language
+        if: matrix.lang == 'zh'
+        run: |
+          defaults write -g AppleLanguages -array zh-Hans en
+          defaults write -g AppleLocale zh_CN
+          killall cfprefsd 2>/dev/null || true
+      - name: CC Switch
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download -R farion1231/cc-switch -p '*-macOS.zip' -D dl
+          mkdir -p apps && ditto -x -k dl/*.zip apps
+          xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" apps/*.app
+          (open apps/*.app &)
+      - name: Import and route
+        timeout-minutes: 15
+        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}" }
+        run: node scripts/mac/ccswitch.mjs ${{ matrix.lang }}
+      - name: Claude Desktop
+        run: |
+          brew install --cask claude >/dev/null
+          xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" /Applications/Claude.app
+      - name: Shots
+        timeout-minutes: 10
+        run: node scripts/mac/claude.mjs ${{ matrix.lang }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "mac-claude-${{ matrix.lang }}", path: out }
