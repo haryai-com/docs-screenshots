@@ -27,7 +27,10 @@ log("exe", exe);
 spawn(exe, ["--remote-debugging-port=9333", `--lang=${zh ? "zh-CN" : "en-US"}`], { detached: true, stdio: "ignore" }).unref();
 
 const { browser, app, answer, model } = await codexAnswer(MESSAGE);
-await shot(app, file("codex-answer"), [answer, model]);
+await shot(app, file("codex-answer"), [answer, model]).catch(async (e) => {
+  await app.screenshot({ path: `${OUT}/debug.png` });
+  throw e;
+});
 
 await browser.close().catch(() => {});
 console.log(`${n} screenshots in ${OUT}`);

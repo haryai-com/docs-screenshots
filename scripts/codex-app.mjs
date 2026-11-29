@@ -79,6 +79,6 @@ export async function codexAnswer(MESSAGE) {
   log("answer", reply);
   if (!reply) throw new Error("no answer");
   const answer = app.getByText(reply, { exact: true }).filter({ visible: true }).last();
-  const model = app.getByText(/^deepseek-/).last();
+  const model = app.getByText(/^deepseek-/).filter({ visible: true }).last();
   return { browser, app, answer, model, reply };
 }
