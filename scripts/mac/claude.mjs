@@ -21,11 +21,17 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
 execFileSync("osascript", ["-e", 'tell application "System Events" to set visible of process "cc-switch" to false']);
 spawn("open", ["-a", "Claude"], { detached: true, stdio: "ignore" }).unref();
-await find(/^(Open|打开)$/, { wait: 20000, last: true }).then((b) => click(button(b)), () => {});
-// A download opened in place asks to move itself to Applications: not now.
-await find(/^(Not now|以后|暂不)$/, { wait: 30000, last: true }).then((b) => click(button(b)), () => {});
-// The composer shows the routed model's name under it.
-const label = await find(/^deepseek-/, { wait: 60000, last: true });
+// Gatekeeper's question (late, at times), then "Move to Applications?" (not
+// now), until the composer shows the routed model's name under it.
+let label;
+for (let i = 0; i < 45 && !label; i++) {
+  await sleep(2000);
+  const { lines } = read();
+  label = lines.filter((l) => /^deepseek-/.test(l.text)).pop();
+  const ask = lines.filter((l) => /^(Open|打开|Not now|以后|暂不)$/.test(l.text)).pop();
+  if (!label && ask) click(button(ask));
+}
+if (!label) throw new Error("Claude's composer never showed");
 log("ready", label.text);
 await sleep(2000);
 
