@@ -25,7 +25,8 @@ const MESSAGE = zh ? "你好，用一句话回复我" : "Hi, reply in one senten
 execFileSync("osascript", ["-e", 'tell application "System Events" to set visible of process "cc-switch" to false']);
 // open waits for Gatekeeper's question: run it in the background.
 spawn("open", ["-a", "ChatGPT", "--args", "--remote-debugging-port=9333"], { detached: true, stdio: "ignore" }).unref();
-click(button(await find(/^(Open|打开)$/, { wait: 60000, last: true })));
+// Gatekeeper asks on the first open of a download (not always on a runner).
+await find(/^(Open|打开)$/, { wait: 30000, last: true }).then((b) => click(button(b)), () => {});
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 log("opened");
 
@@ -90,22 +91,12 @@ for (let i = 0; i < 40; i++) {
   log("thread", busy, JSON.stringify(after.slice(0, 200)));
   if (!busy && i > 1) break;
 }
-const dump = await app.evaluate(() => {
-  const out = [];
-  const walk = (e, d) => {
-    if (d > 14) return;
-    const attrs = [...e.attributes].filter((a) => /^(data-|role|aria-label)/.test(a.name)).map((a) => `${a.name}=${a.value.slice(0, 40)}`).join(" ");
-    const own = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join(" ").slice(0, 80);
-    if (attrs || own) out.push(`${"  ".repeat(d)}${e.tagName.toLowerCase()} ${attrs} ${own ? JSON.stringify(own) : ""}`);
-    for (const c of e.children) walk(c, d + 1);
-  };
-  walk(document.querySelector("main") ?? document.body, 0);
-  return out.join("\n");
-});
-writeFileSync(`${OUT}/thread-dom.txt`, dump);
-console.log(dump.slice(-5000));
-const answer = app.locator("main").last();
-reply = "x";
+// The answer follows the screen reader's "ChatGPT said:" line.
+const thread = await app.evaluate(() => document.querySelector("main")?.innerText ?? "");
+reply = (thread.split(MESSAGE).pop().match(/(?:ChatGPT said:|ChatGPT 说[:：]?)\s*\n+([^\n]+)/) ?? [])[1]?.trim() ?? "";
+log("answer", reply);
+if (!reply) throw new Error("no answer");
+const answer = app.getByText(reply.slice(0, 24)).last();
 // Marks: the model under the composer and the answer, page boxes moved to
 // the screen by the window's position (the page fills the window).
 const w = windowOf("ChatGPT");
@@ -114,7 +105,7 @@ const onScreen = async (loc) => {
   return { x: w.x + b.x, y: w.y + b.y, width: b.width, height: b.height };
 };
 const model = app.getByText(/^deepseek-/).last();
-shot(file("codex-answer"), [await onScreen(model), await onScreen(answer)], w);
+shot(file("codex-answer"), [await onScreen(answer), await onScreen(model)], w);
 
 await browser.close().catch(() => {});
 console.log(`${n} screenshots in ${OUT}`);
