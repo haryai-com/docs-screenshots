@@ -79,6 +79,11 @@ export async function codexAnswer(MESSAGE) {
   log("answer", reply);
   if (!reply) throw new Error("no answer");
   const answer = app.getByText(reply, { exact: true }).filter({ visible: true }).last();
-  const model = app.getByText(/^deepseek-/).filter({ visible: true }).last();
+  // The model under the composer: its name once the app shows it (on
+  // Windows 26.1120 it still says "Custom" after the answer; then nothing to
+  // mark there).
+  const label = app.getByText(/^deepseek-/).filter({ visible: true }).last();
+  const model = (await label.count()) ? label : null;
+  log("model label", model ? await label.innerText() : "none");
   return { browser, app, answer, model, reply };
 }

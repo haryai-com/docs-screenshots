@@ -37,7 +37,7 @@ const onScreen = async (loc) => {
   const b = await loc.boundingBox();
   return { x: w.x + b.x, y: w.y + b.y, width: b.width, height: b.height };
 };
-shot(file("codex-answer"), [await onScreen(answer), await onScreen(model)], w);
+shot(file("codex-answer"), [await onScreen(answer), ...(model ? [await onScreen(model)] : [])], w);
 
 await browser.close().catch(() => {});
 console.log(`${n} screenshots in ${OUT}`);
