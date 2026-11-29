@@ -15,8 +15,11 @@ function keep(name) {
   writeFileSync(`${f}.txt`, lines.map((l) => l.text).join("\n"));
   console.log(`== ${name}:`, lines.map((l) => l.text).join(" / ").slice(0, 1200));
 }
-spawn("open", ["-a", "Claude", "--args", "--remote-debugging-port=9334"], { detached: true, stdio: "ignore" }).unref();
-await find(/^(Open|打开)$/, { wait: 30000, last: true }).then((b) => click(button(b)), () => {});
+// The workflow may have started the app already (--attached).
+if (!process.argv.includes("--attached")) {
+  spawn("open", ["-a", "Claude", "--args", "--remote-debugging-port=9334"], { detached: true, stdio: "ignore" }).unref();
+  await find(/^(Open|打开)$/, { wait: 30000, last: true }).then((b) => click(button(b)), () => {});
+}
 for (const t of [5, 15, 30, 60]) {
   await sleep(t === 5 ? 5000 : 10000);
   keep(`at-${t}s`);

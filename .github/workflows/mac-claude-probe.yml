@@ -36,11 +36,17 @@ jobs:
           brew install --cask claude >/dev/null
           xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" /Applications/Claude.app
           osascript -e 'tell application "System Events" to set visible of process "cc-switch" to false'
-          node scripts/mac/claude-probe.mjs || true
+          sw_vers; defaults read /Applications/Claude.app/Contents/Info.plist LSMinimumSystemVersion || true
+          spctl -a -vv /Applications/Claude.app 2>&1 | head -3 || true
+          # The app itself, its own output kept.
+          mkdir -p out/claude-probe
+          (/Applications/Claude.app/Contents/MacOS/Claude --remote-debugging-port=9334 > out/claude-probe/stdout.txt 2>&1 &)
+          sleep 25
           echo "== processes"; pgrep -fl Claude | cut -c1-200 || true
-          echo "== logs"; ls -la ~/Library/Logs/Claude* 2>/dev/null; tail -n 60 ~/Library/Logs/Claude*/*.log 2>/dev/null | sed -E 's/(sk-[A-Za-z0-9_-]{6})[A-Za-z0-9_-]+/\1…/g' | cut -c1-300
-          echo "== crash reports"; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i claude || true
-          echo "== plain open"; open -a Claude; sleep 20; pgrep -fl Claude | cut -c1-200 || true; screencapture -x out/claude-probe/plain-open.png
+          echo "== output"; head -c 4000 out/claude-probe/stdout.txt | sed -E 's/(sk-[A-Za-z0-9_-]{6})[A-Za-z0-9_-]+/\1…/g'
+          echo "== logs"; ls -la ~/Library/Logs/ 2>/dev/null | grep -i claude || true
+          tail -n 60 ~/Library/Logs/Claude*/*.log 2>/dev/null | sed -E 's/(sk-[A-Za-z0-9_-]{6})[A-Za-z0-9_-]+/\1…/g' | cut -c1-300 || true
+          node scripts/mac/claude-probe.mjs --attached || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: mac-claude-probe, path: out }
