@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
-import { shot } from "./mark.mjs";
+import { VIEW, shot } from "./mark.mjs";
 
 const [exe] = process.argv.slice(2);
 const SUB_URL = process.env.SUB_URL ?? "http://127.0.0.1:8000/clash-sub.yaml";
@@ -56,6 +56,9 @@ await start();
 const browser = await chromium.connectOverCDP("http://127.0.0.1:9222");
 const page = browser.contexts()[0].pages().find((p) => !p.url().startsWith("devtools")) ?? browser.contexts()[0].pages()[0];
 const wait = (ms = 1000) => page.waitForTimeout(ms);
+// The shots' size from the start (mark.mjs sets it before each shot): a menu
+// opened before the size changes stays where the old layout put it.
+await (await page.context().newCDPSession(page)).send("Emulation.setDeviceMetricsOverride", VIEW);
 await wait(5000);
 let n = 0;
 const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
@@ -212,7 +215,8 @@ await step("connections", async () => {
   const chainEnd = (await page.getByText("规则", { exact: true }).last().boundingBox()).x - 8;
   const mark = async (l) => { const r = await (await rowOf(l)).boundingBox(); return { x: r.x + 4, y: r.y, width: chainEnd - r.x - 4, height: r.height }; };
   const [a, v] = [await mark(api), await mark(volces)];
-  await shot(page, file("connections"), [a, v], { crop: { x: a.x, y: 80, width: 1280 - a.x - 56, height: v.y + v.height + 160 - 80 } });
+  const both = { x: a.x, y: Math.min(a.y, v.y), width: a.width, height: Math.max(a.y + a.height, v.y + v.height) - Math.min(a.y, v.y) };
+  await shot(page, file("connections"), [both], { crop: { x: a.x + 50, y: 80, width: 1280 - a.x - 50 - 56, height: both.y + both.height + 160 - 80 } });
 });
 held.forEach((s) => s.destroy());
 
