@@ -25,13 +25,16 @@ await tryClick(/^(Open|打开)$/, 30000);
 await sleep(8000);
 keep("first");
 await tryClick(/^Engineering$/);
-for (let i = 0; i < 6; i++) {
+// The welcome questions and offers, skipped until Codex's start screen.
+for (let i = 0; i < 12; i++) {
   await sleep(1500);
+  if (await find(/What should we build/, { wait: 1000 }).then(() => true, () => false)) break;
   keep(`step${i}`);
-  if (await tryClick(/^Go to ChatGPT$/, 1000)) break;
-  if (!(await tryClick(/^(Continue|Skip)$/i))) break;
+  if (await tryClick(/^Go to ChatGPT$/, 1000)) continue;
+  if (await tryClick(/^(Skip|Not now|Maybe later)$/i, 1000)) continue;
+  await tryClick(/^Continue$/i, 2000);
 }
-await sleep(4000);
+await sleep(2000);
 keep("landed");
 // The model menu, at the composer's right end.
 if (await tryClick(/^Custom/, 5000)) { await sleep(2000); keep("model-menu"); }
