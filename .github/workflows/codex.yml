@@ -1,0 +1,46 @@
+name: codex
+# Codex in the ChatGPT desktop app on Windows answering on HaryAI
+# (scripts/codex.mjs), after CC Switch imports HaryAI (scripts/ccswitch.mjs).
+# The app from OpenAI's own MSIX (what a buyer can download without the
+# Store). One real request on the demo key per language (about $0.003).
+# Artifacts: out/codex/<lang>/.
+on: workflow_dispatch
+jobs:
+  shots:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix: { lang: [en, zh] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i playwright-core@1
+      - name: CC Switch
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}", MSYS_NO_PATHCONV: "1" }
+        run: |
+          gh release download -R farion1231/cc-switch -p '*-Windows-Portable.zip' -D dl
+          mkdir -p apps/ccswitch && unzip -q dl/CC-Switch-*.zip -d apps/ccswitch
+          mkdir -p "$APPDATA/Claude" && echo '{}' > "$APPDATA/Claude/claude_desktop_config.json"
+          for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v cc-switch.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
+      - name: Import
+        shell: bash
+        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}" }
+        run: node scripts/ccswitch.mjs apps/ccswitch/cc-switch.exe ${{ matrix.lang }}
+      - name: ChatGPT
+        shell: pwsh
+        run: |
+          $base = 'https://persistent.oaistatic.com/codex-app-prod'
+          Invoke-WebRequest "$base/ChatGPT-x64.msix" -OutFile ChatGPT.msix
+          Invoke-WebRequest "$base/ChatGPT-License.xml" -OutFile ChatGPT-License.xml
+          try { Add-AppxPackage -Path .\ChatGPT.msix -ErrorAction Stop; 'Add-AppxPackage ok' }
+          catch { "Add-AppxPackage: $_"; Add-AppxProvisionedPackage -Online -PackagePath .\ChatGPT.msix -LicensePath .\ChatGPT-License.xml -Regions all }
+          Get-AppxPackage -Name '*ChatGPT*' | Format-List Name, Version, PackageFamilyName, InstallLocation
+      - name: Shots
+        timeout-minutes: 12
+        shell: bash
+        run: node scripts/codex.mjs ${{ matrix.lang }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "codex-${{ matrix.lang }}", path: out }
