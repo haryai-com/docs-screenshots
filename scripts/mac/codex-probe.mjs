@@ -58,8 +58,9 @@ const menuText = () => page.evaluate(() => [...document.querySelectorAll("[role=
 await page.getByText("Custom", { exact: true }).last().click();
 await sleep(1500);
 console.log("== menu 1:", await menuText());
-await page.getByRole("menuitem").filter({ hasText: "Custom" }).last().click().catch((e) => console.log("no submenu", String(e).slice(0, 200)));
-await sleep(3000);
+// "Select model" switches the menu to its model list.
+await page.locator('[aria-label="Select model"]').last().click();
+await sleep(2500);
 console.log("== menu 2:", await menuText());
 const items = await page.evaluate(() => [...document.querySelectorAll("[role=menu] [role=menuitem],[role=menu] [role=option],[role=menu] input,[role=menu] [aria-label]")].map((e) => `${e.tagName} role=${e.getAttribute("role")} label=${e.getAttribute("aria-label")} disabled=${e.getAttribute("aria-disabled")} text=${(e.innerText || e.value || "").replace(/\s+/g, " ").slice(0, 120)}`));
 console.log("== items\n" + items.join("\n"));
