@@ -120,8 +120,9 @@ async function editGlobalScript(text, marks) {
   await nav("订阅");
   // The card (its title and the Script chip), right-clicked near its left
   // edge so the menu doesn't cover the title.
-  const card = await cardOf("全局扩展脚本");
-  await page.mouse.click(card.x + 24, card.y + card.height - 16, { button: "right" });
+  // Right-clicked just under the title, so the menu opens below it.
+  const card = await page.getByText("全局扩展脚本", { exact: true }).first().boundingBox();
+  await page.mouse.click(card.x + 12, card.y + card.height + 24, { button: "right" });
   await wait(800);
   const editFile = page.getByRole("menuitem", { name: "编辑文件" }).first();
   if (marks) await shot(page, file("global-script-menu"), [editFile], { crop: await around(card, editFile) });
@@ -206,8 +207,12 @@ await step("connections", async () => {
   await api.waitFor({ timeout: 15000 });
   const rowOf = async (l) => l.locator("xpath=ancestor::*[contains(., 'DIRECT') or contains(., 'HaryAI')][1]").first();
   // Cut to the table's first rows, so the arrows stay on it.
-  const v = await (await rowOf(volces)).boundingBox();
-  await shot(page, file("connections"), [await rowOf(api), await rowOf(volces)], { crop: { x: 330, y: 70, width: 1280 - 330 - 56, height: v.y + v.height + 140 - 70 } });
+  // Each row marked from its host to its chain (the rule column is the
+  // last read); cut to the table, below the sidebar.
+  const chainEnd = (await page.getByText("规则", { exact: true }).last().boundingBox()).x - 8;
+  const mark = async (l) => { const r = await (await rowOf(l)).boundingBox(); return { x: r.x + 4, y: r.y, width: chainEnd - r.x - 4, height: r.height }; };
+  const [a, v] = [await mark(api), await mark(volces)];
+  await shot(page, file("connections"), [a, v], { crop: { x: a.x, y: 80, width: 1280 - a.x - 56, height: v.y + v.height + 160 - 80 } });
 });
 held.forEach((s) => s.destroy());
 
@@ -241,7 +246,7 @@ await step("rules", async () => {
     await wait(600);
     // Cut to the form (the dialog's left half), so the arrows stay off the list.
     const d = await dialog().boundingBox(), c = await combos.nth(0).boundingBox(), after = await dialog().getByRole("button", { name: "添加后置规则" }).boundingBox();
-    if (mark) await shot(page, file("rules-form"), [combos.nth(0), content.first(), combos.nth(1), prepend], { crop: { x: d.x, y: d.y, width: c.x + c.width + 24 - d.x, height: after.y + after.height + 24 - d.y } });
+    if (mark) await shot(page, file("rules-form"), [await around(combos.nth(0), combos.nth(1)), prepend], { crop: { x: d.x, y: d.y, width: c.x + c.width + 24 - d.x, height: after.y + after.height + 24 - d.y } });
     await prepend.click();
     await wait(800);
   }
