@@ -23,7 +23,6 @@ const OUT = "out/clash/mac";
 const DATA = join(homedir(), "Library/Application Support/io.github.clash-verge-rev.clash-verge-rev");
 const SCRIPT = readFileSync("fixtures/haryai-clash.js", "utf8");
 const DEFAULT_SCRIPT = "function main(config, profileName) {\n  return config;\n}\n";
-const MIXED = 7897;
 mkdirSync(OUT, { recursive: true });
 let n = 0;
 const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
@@ -149,9 +148,12 @@ await step("group", async () => {
 
 // Two connections held open through the app's port: our API (through
 // HaryAI's node) and a Volcengine Beijing video host (direct).
+// The port the running core listens on (7900 on the macOS runner, not the
+// 7897 in the settings).
+const MIXED = Number(readFileSync(join(DATA, "clash-verge.yaml"), "utf8").match(/^mixed-port:\s*(\d+)/m)[1]);
 const held = ["api.haryai.com:443", "ark-acg-cn-beijing.tos-cn-beijing.volces.com:443"].map((target) => {
   const s = net.connect(MIXED, "127.0.0.1", () => s.write(`CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\n\r\n`));
-  s.on("error", () => {});
+  s.on("error", (e) => console.log(`${target}: ${e.message}`));
   return s;
 });
 await sleep(4000);
@@ -162,8 +164,11 @@ await step("connections", async () => {
   const api = await find(/api\.haryai\.com/, { wait: 15000 });
   const volces = await find(/tos-cn-b|ark-acg/);
   const left = w.x + 250;
-  const row = (l) => ({ x: left, y: l.y - 8, width: w.x + w.width - 16 - left, height: l.height + 16 });
-  shot(file("connections"), [row(api), row(volces)], { x: left - 20, y: w.y, width: w.x + w.width - left + 20, height: volces.y + 160 - w.y });
+  // Both rows marked from the host to the chain; the rule column is the last read.
+  const ruleHead = await find(/^规则$/, { within: { x: left, y: w.y, width: w.width, height: Math.min(api.y, volces.y) - w.y } });
+  const row = (l) => ({ x: left, y: l.y - 8, width: ruleHead.x - 12 - left, height: l.height + 16 });
+  const both = around(row(api), row(volces));
+  shot(file("connections"), [both], { x: left - 20, y: w.y, width: w.x + w.width - left + 20, height: both.y + both.height + 140 - w.y });
 });
 held.forEach((s) => s.destroy());
 
