@@ -26,19 +26,25 @@ execFileSync("osascript", ["-e", 'tell application "System Events" to set visibl
 // open waits for Gatekeeper's question: run it in the background.
 spawn("open", ["-a", "ChatGPT", "--args", "--remote-debugging-port=9333"], { detached: true, stdio: "ignore" }).unref();
 click(button(await find(/^(Open|打开)$/, { wait: 60000, last: true })));
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+log("opened");
 
 let browser;
 for (let i = 0; i < 60 && !browser; i++) {
   await sleep(1000);
-  browser = await chromium.connectOverCDP("http://127.0.0.1:9333").catch(() => undefined);
+  browser = await chromium.connectOverCDP("http://127.0.0.1:9333", { timeout: 10000 }).catch((e) => (i % 10 === 0 && log("cdp", String(e).slice(0, 120)), undefined));
 }
 if (!browser) throw new Error("ChatGPT's DevTools port never opened");
+log("connected");
 const page = async () => {
-  for (;;) {
-    const p = browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().startsWith("app://"));
+  for (let i = 0; i < 120; i++) {
+    const pages = browser.contexts().flatMap((c) => c.pages());
+    const p = pages.find((p) => p.url().startsWith("app://"));
     if (p) return p;
+    if (i % 20 === 0) log("pages", pages.map((p) => p.url()).join(" "));
     await sleep(500);
   }
+  throw new Error("no app page");
 };
 const app = await page();
 const visible = (loc) => loc.first().isVisible().catch(() => false);
@@ -46,8 +52,10 @@ const visible = (loc) => loc.first().isVisible().catch(() => false);
 // The welcome screens: skipped (or answered, when only Continue moves on)
 // until Codex's composer shows.
 const composer = app.locator('[contenteditable="true"]').last();
+log("page", app.url());
 for (let i = 0; i < 30 && !(await visible(composer)); i++) {
   await sleep(1500);
+  log("welcome", (await app.locator("body").innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 160));
   const skip = app.getByRole("button", { name: /^(Go to ChatGPT|Skip|Not now|Maybe later|前往 ChatGPT|进入 ChatGPT|跳过|以后再说|暂不)$/ });
   if (await visible(skip)) { await skip.first().click(); continue; }
   const option = app.getByRole("radio").first();
@@ -58,6 +66,7 @@ for (let i = 0; i < 30 && !(await visible(composer)); i++) {
 if (!(await visible(composer))) throw new Error("Codex's composer never showed");
 await sleep(2000);
 
+log("composer");
 // One short message; wait for the answer.
 await composer.click();
 await app.keyboard.type(MESSAGE);
