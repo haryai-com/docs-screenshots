@@ -36,7 +36,7 @@ log("ready", label.text);
 await sleep(2000);
 
 // The message: typed through the clipboard (any language), sent with Return.
-execFileSync("pbcopy", { input: MESSAGE });
+execFileSync("pbcopy", { input: MESSAGE, env: { ...process.env, LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" } });
 click(label, 0, -50);
 await sleep(500);
 execFileSync("cliclick", ["kd:cmd", "t:v", "ku:cmd"]);
@@ -53,14 +53,15 @@ for (let i = 0; i < 40; i++) {
   const { lines } = read();
   const mine = lines.filter((l) => l.text.includes(MESSAGE.slice(0, 6)) && l.x > w.x + 300).pop();
   const model = lines.filter((l) => /^deepseek-/.test(l.text)).pop();
-  if (!mine || !model) continue;
-  answer = lines.filter((l) => l.y > mine.y + mine.height + 4 && l.y < model.y - 60 && l.x > w.x + 300 && !l.text.includes(MESSAGE.slice(0, 6)));
+  if (!mine || !model) { log("waiting", mine ? "" : "message not read", model ? "" : "model not read", lines.filter((l) => l.x > w.x + 300).map((l) => l.text).join(" / ").slice(0, 300)); continue; }
+  // (the copy button under the answer reads as a stray character or two)
+  answer = lines.filter((l) => l.y > mine.y + mine.height + 4 && l.y < model.y - 60 && l.x > w.x + 300 && !l.text.includes(MESSAGE.slice(0, 6)) && l.text.trim().length > 2);
   const now = answer.map((l) => l.text).join(" ");
   log("answer?", now.slice(0, 160));
   if (now && now === prev) break;
   prev = now;
 }
-if (!answer.length) throw new Error("no answer");
+if (!answer.length) { execFileSync("screencapture", ["-x", `${OUT}/debug.png`]); throw new Error("no answer"); }
 const model = await find(/^deepseek-/, { last: true });
 shot(file("claude-answer"), [grow(around(...answer), 4), model], { x: w.x, y: w.y, width: w.width, height: w.height });
 
