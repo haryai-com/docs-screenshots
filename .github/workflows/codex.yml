@@ -36,7 +36,8 @@ jobs:
           Invoke-WebRequest "$base/ChatGPT-License.xml" -OutFile ChatGPT-License.xml
           try { Add-AppxPackage -Path .\ChatGPT.msix -ErrorAction Stop; 'Add-AppxPackage ok' }
           catch { "Add-AppxPackage: $_"; Add-AppxProvisionedPackage -Online -PackagePath .\ChatGPT.msix -LicensePath .\ChatGPT-License.xml -Regions all }
-          Get-AppxPackage -Name '*ChatGPT*' | Format-List Name, Version, PackageFamilyName, InstallLocation
+          Get-AppxPackage | Where-Object { $_.Name -match 'OpenAI|ChatGPT|Codex' } | Format-List Name, Version, PackageFamilyName, InstallLocation
+          Get-StartApps | Where-Object { $_.Name -match 'ChatGPT|Codex' }
       - name: Shots
         timeout-minutes: 12
         shell: bash
