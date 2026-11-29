@@ -33,6 +33,8 @@ for (let i = 0; i < 6; i++) {
 }
 await sleep(4000);
 keep("landed");
-for (const want of [/^Codex$/, /deepseek/i]) {
-  if (await tryClick(want, 5000)) { await sleep(2500); keep(String(want).replace(/\W/g, "")); }
+// The model menu, at the composer's right end.
+if (await tryClick(/^Custom/, 5000)) { await sleep(2000); keep("model-menu"); }
+for (const want of [/^Model$/i, /^Custom$/]) {
+  if (await tryClick(want, 3000)) { await sleep(2000); keep("submenu"); }
 }
