@@ -94,9 +94,11 @@ for (let i = 0; i < 40; i++) {
 // The answer follows the screen reader's "ChatGPT said:" line.
 const thread = await app.evaluate(() => document.querySelector("main")?.innerText ?? "");
 reply = (thread.split(MESSAGE).pop().match(/(?:ChatGPT said:|ChatGPT 说[:：]?)\s*\n+([^\n]+)/) ?? [])[1]?.trim() ?? "";
+// (and, while it lands, a "Response complete:" line for screen readers)
+reply = reply.replace(/^(Response complete|回复已完成)[:：]\s*/, "");
 log("answer", reply);
 if (!reply) throw new Error("no answer");
-const answer = app.getByText(reply.slice(0, 24)).last();
+const answer = app.getByText(reply, { exact: true }).filter({ visible: true }).last();
 // Marks: the model under the composer and the answer, page boxes moved to
 // the screen by the window's position (the page fills the window).
 const w = windowOf("ChatGPT");
