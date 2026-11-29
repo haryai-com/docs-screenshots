@@ -21,6 +21,10 @@ if (!process.argv.includes("--attached")) {
   spawn("open", ["-a", "Claude"], { detached: true, stdio: "ignore" }).unref();
   await find(/^(Open|打开)$/, { wait: 30000, last: true }).then((b) => click(button(b)), () => {});
 }
+await sleep(5000);
+keep("first");
+// A download opened in place: "Move to Applications folder?" Not now.
+await find(/^(Not now|以后)$/, { wait: 15000, last: true }).then((b) => click(button(b)), () => {});
 for (const t of [5, 15, 30, 60]) {
   await sleep(t === 5 ? 5000 : 10000);
   keep(`at-${t}s`);
