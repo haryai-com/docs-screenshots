@@ -1,7 +1,7 @@
 // What the ChatGPT desktop app (Codex inside) shows on a fresh Mac once CC
 // Switch has written HaryAI into ~/.codex/config.toml: the welcome questions
 // clicked through, each screen kept with its text, then the model menu.
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { click, find, read, sleep } from "./screen.mjs";
 
@@ -17,20 +17,22 @@ function keep(name) {
 }
 const tryClick = (want, wait = 3000) => find(want, { wait, last: true }).then((b) => (click(b), true), () => false);
 
+// CC Switch stays running but out of the way.
+execFileSync("osascript", ["-e", 'tell application "System Events" to set visible of process "cc-switch" to false']);
 // open waits for Gatekeeper's question: run it in the background.
 spawn("open", ["-a", "ChatGPT"], { detached: true, stdio: "ignore" }).unref();
 await tryClick(/^(Open|打开)$/, 30000);
 await sleep(8000);
 keep("first");
 await tryClick(/^Engineering$/);
-for (let i = 0; i < 8; i++) {
+for (let i = 0; i < 6; i++) {
   await sleep(1500);
   keep(`step${i}`);
-  if (!(await tryClick(/^(Continue|Skip|Not now|Maybe later|Get started|Next|Done|Start|Let's go)$/i))) break;
+  if (await tryClick(/^Go to ChatGPT$/, 1000)) break;
+  if (!(await tryClick(/^(Continue|Skip)$/i))) break;
 }
-await sleep(3000);
+await sleep(4000);
 keep("landed");
-// Codex, if it is a section of its own.
-if (await tryClick(/^Codex$/, 5000)) { await sleep(3000); keep("codex"); }
-// The model menu: the default model's name, wherever it shows.
-if (await tryClick(/deepseek|DeepSeek|GPT|gpt-/, 5000)) { await sleep(1500); keep("model-menu"); }
+for (const want of [/^Codex$/, /deepseek/i]) {
+  if (await tryClick(want, 5000)) { await sleep(2500); keep(String(want).replace(/\W/g, "")); }
+}
