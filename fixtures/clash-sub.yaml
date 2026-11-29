@@ -1,0 +1,26 @@
+# A made-up airport subscription for the Clash Verge Rev shots: nodes named
+# the way airports name theirs, all pointing at a local shadowsocks inbound
+# (fixtures/clash-ss.yaml), so traffic flows without any real node.
+proxies:
+  - { name: "🇭🇰 香港 01", type: ss, server: 127.0.0.1, port: 8388, cipher: aes-128-gcm, password: haryai-demo, udp: true }
+  - { name: "🇭🇰 香港 02", type: ss, server: 127.0.0.1, port: 8388, cipher: aes-128-gcm, password: haryai-demo, udp: true }
+  - { name: "🇸🇬 新加坡 01", type: ss, server: 127.0.0.1, port: 8388, cipher: aes-128-gcm, password: haryai-demo, udp: true }
+  - { name: "🇸🇬 新加坡 02 [倍率:2]", type: ss, server: 127.0.0.1, port: 8388, cipher: aes-128-gcm, password: haryai-demo, udp: true }
+  - { name: "🇯🇵 日本 01", type: ss, server: 127.0.0.1, port: 8388, cipher: aes-128-gcm, password: haryai-demo, udp: true }
+  - { name: "🇺🇸 美国 01", type: ss, server: 127.0.0.1, port: 8388, cipher: aes-128-gcm, password: haryai-demo, udp: true }
+proxy-groups:
+  - name: "🚀 节点选择"
+    type: select
+    proxies: ["♻️ 自动选择", "🇭🇰 香港 01", "🇭🇰 香港 02", "🇸🇬 新加坡 01", "🇸🇬 新加坡 02 [倍率:2]", "🇯🇵 日本 01", "🇺🇸 美国 01", DIRECT]
+  - name: "♻️ 自动选择"
+    type: url-test
+    proxies: ["🇭🇰 香港 01", "🇭🇰 香港 02", "🇸🇬 新加坡 01", "🇸🇬 新加坡 02 [倍率:2]", "🇯🇵 日本 01", "🇺🇸 美国 01"]
+    url: http://www.gstatic.com/generate_204
+    interval: 300
+rules:
+  - DOMAIN-SUFFIX,cn,DIRECT
+  - DOMAIN-KEYWORD,baidu,DIRECT
+  - DOMAIN-SUFFIX,qq.com,DIRECT
+  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+  - MATCH,🚀 节点选择

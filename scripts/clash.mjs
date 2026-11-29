@@ -1,0 +1,224 @@
+// Clash Verge Rev on Windows set up for HaryAI the two ways the network page
+// (haryai.com/zh/docs/network) shows: (A) the global extend script
+// (fixtures/haryai-clash.js) and (B) three prepend rules added by hand. One
+// marked screenshot per step (out/clash/win/NN-name.png), Chinese interface.
+//
+//   node scripts/clash.mjs <clash-verge.exe>
+//
+// The workflow serves a made-up airport subscription (fixtures/clash-sub.yaml)
+// at SUB_URL, its nodes all pointing at a local shadowsocks inbound, so the
+// connections are real without any real node. Nothing is paid for.
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import net from "node:net";
+import { join } from "node:path";
+import { chromium } from "playwright-core";
+import { shot } from "./mark.mjs";
+
+const [exe] = process.argv.slice(2);
+const SUB_URL = process.env.SUB_URL ?? "http://127.0.0.1:8000/clash-sub.yaml";
+const OUT = "out/clash/win";
+const DATA = join(process.env.APPDATA, "io.github.clash-verge-rev.clash-verge-rev");
+const SCRIPT = readFileSync("fixtures/haryai-clash.js", "utf8");
+const DEFAULT_SCRIPT = "function main(config, profileName) {\n  return config;\n}\n";
+const MIXED = 7897;
+mkdirSync(OUT, { recursive: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Starts the app (or hands it an argument, as Windows does for a link) and
+ *  waits for its DevTools port. */
+async function start(args = []) {
+  spawn(exe, args, { detached: true, stdio: "ignore" }).unref();
+  for (let i = 0; i < 90; i++) {
+    await sleep(1000);
+    if (await fetch("http://127.0.0.1:9222/json/version").then((r) => r.ok, () => false)) return;
+  }
+  throw new Error("Clash Verge's DevTools port never opened");
+}
+function stop() {
+  try { execFileSync("taskkill", ["/IM", "clash-verge.exe", "/F", "/T"], { stdio: "ignore" }); } catch {}
+}
+
+// First start writes verge.yaml with the system's language (English on the
+// runner); the guide's is Chinese, so set it and start again.
+await start();
+for (let i = 0; i < 30 && !existsSync(join(DATA, "verge.yaml")); i++) await sleep(1000);
+await sleep(3000);
+stop();
+await sleep(3000);
+{
+  const f = join(DATA, "verge.yaml");
+  const y = readFileSync(f, "utf8");
+  writeFileSync(f, /^language:.*$/m.test(y) ? y.replace(/^language:.*$/m, "language: zh") : `${y}\nlanguage: zh\n`);
+}
+await start();
+const browser = await chromium.connectOverCDP("http://127.0.0.1:9222");
+const page = browser.contexts()[0].pages().find((p) => !p.url().startsWith("devtools")) ?? browser.contexts()[0].pages()[0];
+const wait = (ms = 1000) => page.waitForTimeout(ms);
+await wait(5000);
+let n = 0;
+const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
+const dialog = () => page.locator("[role=dialog]").last();
+
+async function debug(name, e) {
+  await page.screenshot({ path: `${OUT}/debug-${name}.png` }).catch(() => {});
+  const text = await page.evaluate(() => document.body.innerText.slice(0, 3000)).catch(() => "");
+  console.log(`debug ${name}: ${e?.message}\n---\n${text}\n---`);
+}
+async function step(name, fn) {
+  try { return await fn(); } catch (e) { await debug(name, e); throw e; }
+}
+
+/** A start-up question about the system service: carry on with the sidecar. */
+async function dismiss() {
+  const sidecar = page.getByRole("button", { name: /继续使用 Sidecar|Sidecar/ });
+  if (await sidecar.count()) await sidecar.first().click().catch(() => {});
+}
+const nav = async (label) => {
+  await dismiss();
+  await page.getByText(new RegExp(`^${[...label].join("\\s*")}$`)).first().click();
+  await wait(1800);
+};
+
+// The made-up subscription, imported the way an airport's link does it.
+await step("import", async () => {
+  await dismiss();
+  await start([`clash://install-config?name=${encodeURIComponent("示例机场")}&url=${encodeURIComponent(SUB_URL)}`]);
+  await wait(4000);
+  await nav("订阅");
+  const imported = await page.getByText("示例机场").first().waitFor({ timeout: 20000 }).then(() => true, () => false);
+  if (!imported) {
+    // The link didn't reach the app: the import box at the top of the page.
+    console.log("deep link not taken; importing through the page");
+    await page.getByRole("textbox").first().fill(SUB_URL);
+    await page.getByRole("button", { name: "导入", exact: true }).first().click();
+    await page.getByText(/示例机场|clash-sub/).first().waitFor({ timeout: 30000 });
+  }
+  // Use it, if the import didn't already.
+  await page.getByText(/示例机场|clash-sub/).first().click();
+  await wait(4000);
+});
+
+/** Replaces what the open editor holds with `text` the way a reader does:
+ *  through the clipboard, Ctrl+A, Ctrl+V. */
+async function paste(text) {
+  execFileSync("powershell", ["-NoProfile", "-Command", "Set-Clipboard -Value ([IO.File]::ReadAllText($env:CLIP))"], { env: { ...process.env, CLIP: writeTemp(text) } });
+  await dialog().locator(".monaco-editor").first().click();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Control+V");
+  await wait(1200);
+}
+function writeTemp(text) {
+  const f = join(process.env.RUNNER_TEMP ?? ".", "clip.txt");
+  writeFileSync(f, text);
+  return f;
+}
+/** The global extend script's card on the profiles page, right-clicked, its
+ *  editor opened, `text` pasted and saved. */
+async function editGlobalScript(text, marks) {
+  await nav("订阅");
+  const card = page.getByText("全局扩展脚本", { exact: true }).first();
+  await card.click({ button: "right" });
+  await wait(800);
+  const editFile = page.getByRole("menuitem", { name: "编辑文件" }).first();
+  if (marks) await shot(page, file("global-script-menu"), [editFile], { crop: await around(card, editFile) });
+  await editFile.click();
+  await dialog().locator(".monaco-editor").first().waitFor({ timeout: 20000 });
+  await wait(1500);
+  await paste(text);
+  const save = dialog().getByRole("button", { name: "保存" });
+  if (marks) await shot(page, file("script-pasted"), [save], { crop: dialog() });
+  await save.click();
+  await wait(4000);
+}
+async function around(a, b) {
+  const [p, q] = [await a.boundingBox(), await b.boundingBox()];
+  const x = Math.min(p.x, q.x), y = Math.min(p.y, q.y);
+  return { x, y, width: Math.max(p.x + p.width, q.x + q.width) - x, height: Math.max(p.y + p.height, q.y + q.height) - y };
+}
+
+// A: the script.
+await step("script", () => editGlobalScript(SCRIPT, true));
+{
+  const saved = readFileSync(join(DATA, "profiles", "Script.js"), "utf8").replace(/\r\n/g, "\n");
+  if (saved.trim() !== SCRIPT.trim()) throw new Error(`the saved script differs from the fixture:\n${saved}`);
+}
+
+await step("group", async () => {
+  await nav("代理");
+  const rule = page.getByRole("button", { name: "规则", exact: true }).first();
+  await rule.click();
+  await wait(1500);
+  const group = page.getByText("HaryAI", { exact: true }).first();
+  await group.click();
+  await wait(1500);
+  const hk = page.getByText("🇭🇰 香港 01").last();
+  const sg = page.getByText("🇸🇬 新加坡 01").last();
+  await shot(page, file("haryai-group"), [rule, await around(group, sg)]);
+  void hk;
+});
+
+// Two connections held open through the app's port, as a tool's would be:
+// our API (through HaryAI's node) and a Volcengine Beijing video host (direct).
+const held = ["api.haryai.com:443", "ark-acg-cn-beijing.tos-cn-beijing.volces.com:443"].map((target) => {
+  const s = net.connect(MIXED, "127.0.0.1", () => s.write(`CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\n\r\n`));
+  s.on("error", () => {});
+  return s;
+});
+await sleep(4000);
+await step("connections", async () => {
+  await nav("连接");
+  await wait(2000);
+  const api = page.getByText("api.haryai.com", { exact: false }).first();
+  const volces = page.getByText("tos-cn-beijing.volces.com", { exact: false }).first();
+  await api.waitFor({ timeout: 15000 });
+  const rowOf = async (l) => l.locator("xpath=ancestor::*[contains(., 'DIRECT') or contains(., 'HaryAI')][1]").first();
+  await shot(page, file("connections"), [await rowOf(api), await rowOf(volces)]);
+});
+held.forEach((s) => s.destroy());
+
+// B: by hand. The script back to the default first, so only the hand-added
+// rules are at work.
+await step("reset", () => editGlobalScript(DEFAULT_SCRIPT, false));
+await step("rules", async () => {
+  await nav("订阅");
+  const card = page.getByText("示例机场").first();
+  await card.click({ button: "right" });
+  await wait(800);
+  const editRules = page.getByRole("menuitem", { name: "编辑规则" }).first();
+  await shot(page, file("edit-rules-menu"), [editRules], { crop: await around(card, editRules) });
+  await editRules.click();
+  await dialog().getByText("规则类型").waitFor({ timeout: 20000 });
+  await wait(1500);
+  const combos = dialog().getByRole("combobox");
+  const content = dialog().getByRole("textbox").filter({ hasNot: page.locator("[role=combobox]") });
+  const prepend = dialog().getByRole("button", { name: "添加前置规则" });
+
+  /** One rule through the form; prepended, so added bottom-up. */
+  async function add(domain, policy, mark) {
+    await combos.nth(0).click();
+    await combos.nth(0).fill("DOMAIN-SUFFIX");
+    await page.getByRole("option", { name: /\(DOMAIN-SUFFIX\)/ }).first().click();
+    await content.first().fill(domain);
+    await combos.nth(1).click();
+    await combos.nth(1).fill(policy);
+    await page.getByRole("option", { name: policy, exact: true }).first().click();
+    await wait(600);
+    if (mark) await shot(page, file("rules-form"), [combos.nth(0), content.first(), combos.nth(1), prepend], { crop: dialog() });
+    await prepend.click();
+    await wait(800);
+  }
+  await add("haryai.com", "🚀 节点选择", true);
+  await add("volces.com", "DIRECT");
+  await add("tos-ap-southeast-1.volces.com", "🚀 节点选择");
+  const save = dialog().getByRole("button", { name: "保存" });
+  const first = dialog().getByText("tos-ap-southeast-1.volces.com").first();
+  const third = dialog().getByText("haryai.com", { exact: true }).first();
+  await shot(page, file("rules-added"), [await around(first, third), save], { crop: dialog() });
+  await save.click();
+  await wait(3000);
+});
+
+await browser.close().catch(() => {});
+console.log(`${n} screenshots in ${OUT}`);
+process.exit(0);

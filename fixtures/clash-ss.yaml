@@ -1,0 +1,7 @@
+# The shadowsocks inbound every node in fixtures/clash-sub.yaml points at.
+log-level: warning
+mixed-port: 0
+listeners:
+  - { name: ss-in, type: shadowsocks, listen: 127.0.0.1, port: 8388, cipher: aes-128-gcm, password: haryai-demo, udp: true }
+rules:
+  - MATCH,DIRECT

@@ -1,0 +1,44 @@
+name: clash
+# Marked screenshots of Clash Verge Rev on Windows set up for HaryAI, by the
+# global extend script and by hand (scripts/clash.mjs), Chinese interface, on
+# a made-up subscription whose nodes all point at a local shadowsocks inbound.
+# Nothing is paid for. The artifact holds out/clash/win/*.png.
+on: workflow_dispatch
+jobs:
+  shots:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i playwright-core@1
+      - name: Clash Verge Rev
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}", MSYS_NO_PATHCONV: "1" }
+        run: |
+          gh release download -R clash-verge-rev/clash-verge-rev -p '*_x64-setup.exe' -D dl
+          ls dl
+          powershell -NoProfile -Command "Start-Process -Wait -FilePath (Get-Item dl\*_x64-setup.exe).FullName -ArgumentList '/S'"
+          find "/c/Program Files/Clash Verge" "$LOCALAPPDATA/Programs" -maxdepth 2 -iname "*.exe" 2>/dev/null || true
+          for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v clash-verge.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
+      - name: Made-up subscription and its node
+        shell: bash
+        run: |
+          # The app's own core, under another name so stopping the app leaves it.
+          cp "/c/Program Files/Clash Verge/verge-mihomo.exe" ss-server.exe
+          mkdir -p ssd && (./ss-server.exe -d ssd -f fixtures/clash-ss.yaml > ss.log 2>&1 &)
+          (cd fixtures && python -m http.server 8000 --bind 127.0.0.1 > ../http.log 2>&1 &)
+          sleep 3; curl -s -o /dev/null -w "subscription %{http_code}\n" http://127.0.0.1:8000/clash-sub.yaml
+      - name: Shots
+        shell: bash
+        run: node scripts/clash.mjs "/c/Program Files/Clash Verge/clash-verge.exe"
+      - name: Logs
+        if: failure()
+        shell: bash
+        run: |
+          mkdir -p out/logs; cp ss.log http.log out/logs/ || true
+          D="$APPDATA/io.github.clash-verge-rev.clash-verge-rev"; ls -la "$D" "$D/profiles" || true
+          cp -r "$D/logs" out/logs/app 2>/dev/null || true; cp "$D"/*.yaml out/logs/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: clash-win, path: out }
