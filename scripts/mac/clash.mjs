@@ -163,12 +163,13 @@ await step("connections", async () => {
   const w = win();
   const api = await find(/api\.haryai\.com/, { wait: 15000 });
   const volces = await find(/tos-cn-b|ark-acg/);
-  const left = w.x + 250;
+  // The table starts at the sidebar's edge (200 points in).
+  const left = w.x + 206;
   // Both rows marked from the host to the chain; the rule column is the last read.
   const ruleHead = await find(/^规则$/, { within: { x: left, y: w.y, width: w.width, height: Math.min(api.y, volces.y) - w.y } });
   const row = (l) => ({ x: left, y: l.y - 8, width: ruleHead.x - 12 - left, height: l.height + 16 });
   const both = around(row(api), row(volces));
-  shot(file("connections"), [both], { x: left - 20, y: w.y, width: w.x + w.width - left + 20, height: both.y + both.height + 140 - w.y });
+  shot(file("connections"), [both], { x: left - 6, y: w.y + 28, width: w.x + w.width - left + 6, height: both.y + both.height + 140 - w.y - 28 });
 });
 held.forEach((s) => s.destroy());
 
