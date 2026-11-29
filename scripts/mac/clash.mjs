@@ -76,6 +76,12 @@ async function nav(label) {
   tap(await find(new RegExp(`^${[...label].join("\\s*")}$`), { within: { ...w, width: 240 } }));
   await sleep(2000);
 }
+/** A region kept inside the app's window. */
+function inWin(b) {
+  const w = win();
+  const x = Math.max(w.x, b.x), y = Math.max(w.y, b.y);
+  return { x, y, width: Math.min(w.x + w.width, b.x + b.width) - x, height: Math.min(w.y + w.height, b.y + b.height) - y };
+}
 /** The card or dialog a line of text sits on (its background, flood-filled). */
 const cardOf = (line) => panel({ x: line.x - 8, y: line.y + line.height / 2 });
 
@@ -105,7 +111,7 @@ async function editGlobalScript(text, marks) {
   rightClick(card.x + 24, card.y + card.height - 16);
   await sleep(1000);
   const editFile = await find(/^编辑文件$/);
-  if (marks) shot(file("global-script-menu"), [button(editFile)], grow(around(card, button(editFile)), 40));
+  if (marks) shot(file("global-script-menu"), [button(editFile)], inWin(grow(around(card, button(editFile)), 40)));
   tap(editFile);
   const code = await find(/function main/, { wait: 20000 });
   tap(code);
@@ -130,7 +136,8 @@ await step("script", () => editGlobalScript(SCRIPT, true));
 await step("group", async () => {
   await nav("代理");
   const w = win();
-  const rule = button(await find(/^规则$/, { within: { ...w, height: 120 } }), 10, 6);
+  // The mode buttons at the top right (OCR may read a bracket before 规则).
+  const rule = button(await find(/规则$/, { within: { x: w.x + 250, y: w.y, width: w.width - 250, height: 140 } }), 10, 6);
   tap(rule);
   await sleep(1500);
   tap(await find(/^HaryAI$/));
@@ -168,7 +175,7 @@ await step("rules", async () => {
   rightClick(card.x + 24, card.y + card.height - 16);
   await sleep(1000);
   const editRules = await find(/^编辑规则$/);
-  shot(file("edit-rules-menu"), [button(editRules)], grow(around(card, button(editRules)), 40));
+  shot(file("edit-rules-menu"), [button(editRules)], inWin(grow(around(card, button(editRules)), 40)));
   tap(editRules);
   const typeLabel = await find(/^规则类型$/, { wait: 20000 });
   await sleep(1500);
