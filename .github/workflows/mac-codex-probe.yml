@@ -1,0 +1,38 @@
+name: mac-codex-probe
+# Does the ChatGPT desktop app's Codex run on HaryAI's config without a
+# ChatGPT sign-in? CC Switch imports HaryAI first (scripts/mac/ccswitch.mjs),
+# then the app opens and the screen is kept every few seconds.
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          brew install cliclick jakehilborn/jakehilborn/displayplacer >/dev/null
+          displayplacer "id:$(displayplacer list | awk '/Persistent screen id:/{print $4; exit}') res:1600x1200 hz:60 color_depth:7 scaling:off origin:(0,0) degree:0" || true
+          python3 -m pip install --break-system-packages -q pillow
+      - name: CC Switch
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download -R farion1231/cc-switch -p '*-macOS.zip' -D dl
+          mkdir -p apps && ditto -x -k dl/*.zip apps
+          xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" apps/*.app
+          (open apps/*.app &)
+      - name: Import
+        timeout-minutes: 15
+        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}" }
+        run: node scripts/mac/ccswitch.mjs en
+      - name: Codex config
+        run: sed -E 's/(token|key)( *= *")[^"]+/\1\2…/I' ~/.codex/config.toml; ls ~/.codex
+      - name: ChatGPT
+        timeout-minutes: 10
+        run: |
+          brew install --cask chatgpt >/dev/null
+          ls /Applications | grep -i chat
+          xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" /Applications/ChatGPT.app
+          node scripts/mac/codex-probe.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac-codex-probe, path: out }
