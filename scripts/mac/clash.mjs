@@ -199,7 +199,8 @@ await step("rules", async () => {
     keys("a");
     pasteText("DOMAIN-SUFFIX");
     await sleep(800);
-    tap(await find(/\(DOMAIN-SUFFIX\)/, { within: { x: dialog.x, y: typeLabel.y + 10, width: dialog.width, height: 400 } }));
+    // The option wraps over two lines; OCR reads its parentheses full-width.
+    tap(await find(/匹配域名后缀/, { within: { x: dialog.x, y: typeLabel.y + 28, width: dialog.width * 0.5, height: 400 } }));
     await sleep(500);
     tap(field(contentLabel));
     keys("a");
@@ -209,7 +210,7 @@ await step("rules", async () => {
     keys("a");
     pasteText(policy === "DIRECT" ? "DIRECT" : "节点选择");
     await sleep(800);
-    tap(await find(policy === "DIRECT" ? /\(DIRECT\)/ : /节点选择/, { within: { x: dialog.x, y: policyLabel.y + 14, width: dialog.width, height: 400 } }));
+    tap(await find(policy === "DIRECT" ? /DIRECT/ : /节点选择/, { within: { x: dialog.x, y: policyLabel.y + 28, width: dialog.width * 0.5, height: 400 } }));
     await sleep(800);
     if (mark) {
       shot(file("rules-form"), [field(typeLabel), field(contentLabel), field(policyLabel), prepend], { x: dialog.x, y: dialog.y, width: dialog.width * 0.52, height: after.y + after.height + 30 - dialog.y });
