@@ -120,7 +120,7 @@ async function editGlobalScript(text, marks) {
   await nav("订阅");
   // The card (its title and the Script chip), right-clicked near its left
   // edge so the menu doesn't cover the title.
-  const card = await smallest("全局扩展脚本", "Script");
+  const card = await cardOf("全局扩展脚本");
   await page.mouse.click(card.x + 24, card.y + card.height - 16, { button: "right" });
   await wait(800);
   const editFile = page.getByRole("menuitem", { name: "编辑文件" }).first();
@@ -205,7 +205,9 @@ await step("connections", async () => {
   const volces = page.getByText("tos-cn-beijing.volces.com", { exact: false }).first();
   await api.waitFor({ timeout: 15000 });
   const rowOf = async (l) => l.locator("xpath=ancestor::*[contains(., 'DIRECT') or contains(., 'HaryAI')][1]").first();
-  await shot(page, file("connections"), [await rowOf(api), await rowOf(volces)]);
+  // Cut to the table's first rows, so the arrows stay on it.
+  const v = await (await rowOf(volces)).boundingBox();
+  await shot(page, file("connections"), [await rowOf(api), await rowOf(volces)], { crop: { x: 330, y: 70, width: 1280 - 330 - 56, height: v.y + v.height + 140 - 70 } });
 });
 held.forEach((s) => s.destroy());
 
@@ -234,9 +236,12 @@ await step("rules", async () => {
     await content.first().fill(domain);
     await combos.nth(1).click();
     await combos.nth(1).fill(policy);
-    await page.getByRole("option", { name: policy, exact: true }).first().click();
+    // DIRECT is listed as "直接连接 (DIRECT)", a group by its own name.
+    await page.getByRole("option", { name: policy === "DIRECT" ? /\(DIRECT\)/ : policy, exact: policy !== "DIRECT" }).first().click();
     await wait(600);
-    if (mark) await shot(page, file("rules-form"), [combos.nth(0), content.first(), combos.nth(1), prepend], { crop: dialog() });
+    // Cut to the form (the dialog's left half), so the arrows stay off the list.
+    const d = await dialog().boundingBox(), c = await combos.nth(0).boundingBox(), after = await dialog().getByRole("button", { name: "添加后置规则" }).boundingBox();
+    if (mark) await shot(page, file("rules-form"), [combos.nth(0), content.first(), combos.nth(1), prepend], { crop: { x: d.x, y: d.y, width: c.x + c.width + 24 - d.x, height: after.y + after.height + 24 - d.y } });
     await prepend.click();
     await wait(800);
   }
