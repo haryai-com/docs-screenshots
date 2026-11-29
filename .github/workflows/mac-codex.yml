@@ -1,0 +1,47 @@
+name: mac-codex
+# Codex in the ChatGPT desktop app on macOS answering on HaryAI
+# (scripts/mac/codex.mjs), after CC Switch imports HaryAI
+# (scripts/mac/ccswitch.mjs). One real request on the demo key per language
+# (about $0.003). Artifacts: out/codex-mac/<lang>/.
+on: workflow_dispatch
+jobs:
+  shots:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix: { lang: [en, zh] }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          brew install cliclick jakehilborn/jakehilborn/displayplacer >/dev/null
+          displayplacer "id:$(displayplacer list | awk '/Persistent screen id:/{print $4; exit}') res:1600x1200 hz:60 color_depth:7 scaling:off origin:(0,0) degree:0" || true
+          python3 -m pip install --break-system-packages -q pillow
+          npm i --no-save playwright-core@1 >/dev/null
+      - name: System language
+        if: matrix.lang == 'zh'
+        run: |
+          defaults write -g AppleLanguages -array zh-Hans en
+          defaults write -g AppleLocale zh_CN
+          killall cfprefsd 2>/dev/null || true
+      - name: CC Switch
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download -R farion1231/cc-switch -p '*-macOS.zip' -D dl
+          mkdir -p apps && ditto -x -k dl/*.zip apps
+          xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" apps/*.app
+          (open apps/*.app &)
+      - name: Import
+        timeout-minutes: 15
+        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}" }
+        run: node scripts/mac/ccswitch.mjs ${{ matrix.lang }}
+      - name: ChatGPT
+        run: |
+          brew install --cask chatgpt >/dev/null
+          xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" /Applications/ChatGPT.app
+      - name: Shots
+        timeout-minutes: 12
+        run: node scripts/mac/codex.mjs ${{ matrix.lang }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "mac-codex-${{ matrix.lang }}", path: out }

@@ -1,0 +1,89 @@
+// Codex in the ChatGPT desktop app on macOS, on the HaryAI config CC Switch
+// imported (run scripts/mac/ccswitch.mjs first): the app opened the way a
+// download is, its welcome screens skipped, one short message sent, and the
+// answer shot with the model marked (out/codex-mac/<lang>/NN-name.png).
+//
+//   node scripts/mac/codex.mjs <en|zh>
+//
+// The message is one real request on the demo key (about $0.003). No sign-in:
+// Codex runs on the config's API key. The app is Electron, so its page is
+// driven through the DevTools port; marks go on a screen capture.
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright-core";
+import { button, click, find, shot, sleep, windowOf } from "./screen.mjs";
+
+const lang = process.argv[2] ?? "en";
+const zh = lang === "zh";
+const OUT = `out/codex-mac/${lang}`;
+mkdirSync(OUT, { recursive: true });
+let n = 0;
+const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
+const MESSAGE = zh ? "你好，用一句话回复我" : "Hi, reply in one sentence";
+
+// CC Switch stays running but out of the way.
+execFileSync("osascript", ["-e", 'tell application "System Events" to set visible of process "cc-switch" to false']);
+// open waits for Gatekeeper's question: run it in the background.
+spawn("open", ["-a", "ChatGPT", "--args", "--remote-debugging-port=9333"], { detached: true, stdio: "ignore" }).unref();
+click(button(await find(/^(Open|打开)$/, { wait: 60000, last: true })));
+
+let browser;
+for (let i = 0; i < 60 && !browser; i++) {
+  await sleep(1000);
+  browser = await chromium.connectOverCDP("http://127.0.0.1:9333").catch(() => undefined);
+}
+if (!browser) throw new Error("ChatGPT's DevTools port never opened");
+const page = async () => {
+  for (;;) {
+    const p = browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().startsWith("app://"));
+    if (p) return p;
+    await sleep(500);
+  }
+};
+const app = await page();
+const visible = (loc) => loc.first().isVisible().catch(() => false);
+
+// The welcome screens: skipped (or answered, when only Continue moves on)
+// until Codex's composer shows.
+const composer = app.locator('[contenteditable="true"]').last();
+for (let i = 0; i < 30 && !(await visible(composer)); i++) {
+  await sleep(1500);
+  const skip = app.getByRole("button", { name: /^(Go to ChatGPT|Skip|Not now|Maybe later|前往 ChatGPT|进入 ChatGPT|跳过|以后再说|暂不)$/ });
+  if (await visible(skip)) { await skip.first().click(); continue; }
+  const option = app.getByRole("radio").first();
+  if (await visible(option)) await option.click().catch(() => {});
+  const next = app.getByRole("button", { name: /^(Continue|继续)$/ });
+  if (await visible(next)) await next.first().click().catch(() => {});
+}
+if (!(await visible(composer))) throw new Error("Codex's composer never showed");
+await sleep(2000);
+
+// One short message; wait for the answer.
+await composer.click();
+await app.keyboard.type(MESSAGE);
+await app.keyboard.press("Enter");
+const answer = app.locator("[data-message-author-role=assistant], [data-testid*=assistant], .markdown, .prose").last();
+await answer.waitFor({ timeout: 120000 }).catch(() => {});
+for (let i = 0; i < 40; i++) {
+  await sleep(2000);
+  const busy = await app.getByText(/^(Thinking|思考中|正在思考)/).first().isVisible().catch(() => false);
+  if (!busy && (await answer.innerText().catch(() => "")).trim().length > 3) break;
+}
+await sleep(1500);
+const reply = (await answer.innerText().catch(() => "")).trim();
+console.log("answer:", reply.slice(0, 200));
+if (!reply) throw new Error("no answer");
+
+// Marks: the model under the composer and the answer, page boxes moved to
+// the screen by the window's position (the page fills the window).
+const w = windowOf("ChatGPT");
+const onScreen = async (loc) => {
+  const b = await loc.boundingBox();
+  return { x: w.x + b.x, y: w.y + b.y, width: b.width, height: b.height };
+};
+const model = app.getByText(/^deepseek-/).last();
+shot(file("codex-answer"), [await onScreen(model), await onScreen(answer)], w);
+
+await browser.close().catch(() => {});
+console.log(`${n} screenshots in ${OUT}`);
+process.exit(0);
