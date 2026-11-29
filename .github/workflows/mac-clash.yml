@@ -1,0 +1,46 @@
+name: mac-clash
+# Clash Verge Rev on macOS set up for HaryAI, by the global extend script and
+# by hand (scripts/mac/clash.mjs), Chinese interface, on a made-up
+# subscription whose nodes all point at a local shadowsocks inbound. Nothing
+# is paid for. Artifacts: out/clash/mac/.
+on: workflow_dispatch
+jobs:
+  shots:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          brew install cliclick jakehilborn/jakehilborn/displayplacer >/dev/null
+          displayplacer "id:$(displayplacer list | awk '/Persistent screen id:/{print $4; exit}') res:1600x1200 hz:60 color_depth:7 scaling:off origin:(0,0) degree:0" || true
+          python3 -m pip install --break-system-packages -q pillow
+      - name: Clash Verge Rev
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download -R clash-verge-rev/clash-verge-rev -p '*_aarch64.dmg' -D dl
+          hdiutil attach -nobrowse -mountpoint /tmp/cv dl/*.dmg >/dev/null
+          cp -R "/tmp/cv/Clash Verge.app" /Applications/
+          hdiutil detach /tmp/cv >/dev/null
+          xattr -cr "/Applications/Clash Verge.app"
+          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/Clash Verge.app"
+          ls "/Applications/Clash Verge.app/Contents/MacOS"
+      - name: Made-up subscription and its node
+        run: |
+          # The app's own core, under another name so stopping the app leaves it.
+          cp "/Applications/Clash Verge.app/Contents/MacOS/verge-mihomo" ss-server
+          mkdir -p ssd && (./ss-server -d ssd -f fixtures/clash-ss.yaml > ss.log 2>&1 &)
+          (cd fixtures && python3 -m http.server 8000 --bind 127.0.0.1 > ../http.log 2>&1 &)
+          sleep 3; curl -s -o /dev/null -w "subscription %{http_code}\n" http://127.0.0.1:8000/clash-sub.yaml
+      - name: Shots
+        timeout-minutes: 15
+        run: node scripts/mac/clash.mjs
+      - name: Logs
+        if: failure()
+        run: |
+          mkdir -p out/logs; cp ss.log http.log out/logs/ || true
+          D="$HOME/Library/Application Support/io.github.clash-verge-rev.clash-verge-rev"; ls -la "$D" "$D/profiles" || true
+          cp -r "$D/logs" out/logs/app 2>/dev/null || true; cp "$D"/*.yaml out/logs/ 2>/dev/null || true
+          screencapture -x out/logs/end.png || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: clash-mac, path: out }
