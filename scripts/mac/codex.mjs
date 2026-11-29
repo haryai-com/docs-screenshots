@@ -51,17 +51,24 @@ const visible = (loc) => loc.first().isVisible().catch(() => false);
 
 // The welcome screens: skipped (or answered, when only Continue moves on)
 // until Codex's composer shows.
+app.setDefaultTimeout(3000);
 const composer = app.locator('[contenteditable="true"]').last();
-log("page", app.url());
-for (let i = 0; i < 30 && !(await visible(composer)); i++) {
+const tryText = async (re) => {
+  const loc = app.getByText(re);
+  const c = await loc.count().catch(() => 0);
+  for (let i = c - 1; i >= 0; i--) {
+    if (await loc.nth(i).isVisible().catch(() => false)) { await loc.nth(i).click().catch(() => {}); return true; }
+  }
+  return false;
+};
+for (let i = 0; i < 25 && !(await visible(composer)); i++) {
   await sleep(1500);
-  log("welcome", (await app.locator("body").innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 160));
-  const skip = app.getByRole("button", { name: /^(Go to ChatGPT|Skip|Not now|Maybe later|前往 ChatGPT|进入 ChatGPT|跳过|以后再说|暂不)$/ });
-  if (await visible(skip)) { await skip.first().click(); continue; }
-  const option = app.getByRole("radio").first();
-  if (await visible(option)) await option.click().catch(() => {});
-  const next = app.getByRole("button", { name: /^(Continue|继续)$/ });
-  if (await visible(next)) await next.first().click().catch(() => {});
+  log("buttons", JSON.stringify(await app.evaluate(() => [...document.querySelectorAll("button")].filter((b) => b.offsetParent).map((b) => b.innerText.trim()).filter(Boolean).slice(0, 20))));
+  if (await tryText(/^(Go to ChatGPT|前往 ?ChatGPT|进入 ?ChatGPT|去 ?ChatGPT)$/)) continue;
+  if (await tryText(/^(Skip|跳过)$/)) continue;
+  await tryText(/^(Engineering|工程)$/);
+  await sleep(500);
+  await tryText(/^(Continue|继续)$/);
 }
 if (!(await visible(composer))) throw new Error("Codex's composer never showed");
 await sleep(2000);
