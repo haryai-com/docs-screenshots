@@ -1,0 +1,42 @@
+name: mac-claude-probe
+# What Claude Desktop does on a fresh Mac once CC Switch routes it to HaryAI
+# (scripts/mac/ccswitch.mjs, then scripts/mac/claude-probe.mjs). Nothing is
+# sent and nobody signs in.
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          brew install cliclick jakehilborn/jakehilborn/displayplacer >/dev/null
+          displayplacer "id:$(displayplacer list | awk '/Persistent screen id:/{print $4; exit}') res:1600x1200 hz:60 color_depth:7 scaling:off origin:(0,0) degree:0" || true
+          python3 -m pip install --break-system-packages -q pillow
+          npm i --no-save playwright-core@1 >/dev/null
+      - name: CC Switch
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download -R farion1231/cc-switch -p '*-macOS.zip' -D dl
+          mkdir -p apps && ditto -x -k dl/*.zip apps
+          xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" apps/*.app
+          (open apps/*.app &)
+      - name: Import and route
+        timeout-minutes: 15
+        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}" }
+        run: node scripts/mac/ccswitch.mjs en
+      - name: What CC Switch wrote for Claude Desktop
+        run: |
+          for f in "$HOME/Library/Application Support/Claude"/*.json "$HOME/Library/Application Support/Claude-3p"/*.json; do [ -f "$f" ] && echo "== $f" && sed -E 's/("[^"]*(key|token|Key|Token)[^"]*" *: *")[^"]+/\1…/g' "$f"; done
+          ls -la "$HOME/Library/Application Support/" | grep -i claude || true
+          defaults read com.anthropic.claudefordesktop 2>/dev/null | sed -E 's/(key|token)[^;]*;/\1 …;/Ig' | head -40 || true
+      - name: Claude Desktop
+        timeout-minutes: 10
+        run: |
+          brew install --cask claude >/dev/null
+          xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" /Applications/Claude.app
+          osascript -e 'tell application "System Events" to set visible of process "cc-switch" to false'
+          node scripts/mac/claude-probe.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac-claude-probe, path: out }
