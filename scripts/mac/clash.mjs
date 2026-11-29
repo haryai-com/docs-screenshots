@@ -214,7 +214,11 @@ await step("rules", async () => {
     tap(await find(policy === "DIRECT" ? /DIRECT/ : /节点选择/, { within: { x: dialog.x, y: policyLabel.y + 28, width: dialog.width * 0.5, height: 400 } }));
     await sleep(800);
     if (mark) {
-      shot(file("rules-form"), [field(typeLabel), field(contentLabel), field(policyLabel), prepend], { x: dialog.x, y: dialog.y, width: dialog.width * 0.52, height: after.y + after.height + 30 - dialog.y });
+      // The three fields as one mark and the button at its full width (the
+      // form's left half), as on Windows.
+      const fields = around(field(typeLabel), field(policyLabel));
+      const prependBar = { x: dialog.x + dialog.width * 0.03, y: prepend.y, width: dialog.width * 0.46, height: prepend.height };
+      shot(file("rules-form"), [fields, prependBar], { x: dialog.x, y: dialog.y, width: dialog.width * 0.52, height: after.y + after.height + 30 - dialog.y });
     }
     tap(prepend);
     await sleep(1000);
