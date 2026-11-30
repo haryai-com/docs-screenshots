@@ -44,7 +44,11 @@ for (let i = 0; i < 40; i++) {
   // (the copy button under the answer reads as a stray character or two)
   // The answer is left-aligned, left of the message's bubble (a side panel
   // can open on the right).
-  answer = lines.filter((l) => l.y > mine.y + mine.height + 4 && l.y < model.y - 60 && l.x > w.x + 300 && l.x < mine.x && !isMine(l.text) && l.text.trim().length > 2);
+  const column = lines.filter((l) => l.y > mine.y + mine.height + 4 && l.y < model.y - 60 && l.x > w.x + 300 && l.x < mine.x && !isMine(l.text));
+  // OCR can split a short word off a line ("Hi!"): keep what shares a row
+  // with a real line, drop the rest (the copy button reads as a stray mark).
+  const rows = column.filter((l) => l.text.trim().length > 2);
+  answer = column.filter((l) => rows.some((r) => Math.abs(r.y + r.height / 2 - (l.y + l.height / 2)) < r.height / 2));
   const now = answer.map((l) => l.text).join(" ");
   log("answer?", now.slice(0, 160));
   if (now && now === prev) break;
