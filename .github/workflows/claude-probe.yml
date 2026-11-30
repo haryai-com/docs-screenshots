@@ -33,7 +33,7 @@ jobs:
       - name: What CC Switch wrote for Claude Desktop
         shell: bash
         run: |
-          for d in "$APPDATA/Claude" "$APPDATA/Claude-3p" "$LOCALAPPDATA/Claude-3p"; do [ -d "$d" ] && find "$d" -type f -name '*.json' | while read f; do echo "== $f"; sed -E 's/("[^"]*(key|Key|token|Token)[^"]*" *: *")[^"]+/\1…/g' "$f" | head -40; done; done
+          for d in "$APPDATA/Claude" "$APPDATA/Claude-3p" "$LOCALAPPDATA/Claude-3p"; do [ -d "$d" ] && find "$d" -type f -name '*.json' | while read f; do echo "== $f"; sed -E 's/("[^"]*(key|Key|token|Token)[^"]*" *: *")[^"]+/\1…/g' "$f" | head -40; done; done; true
       - name: Claude Desktop
         shell: pwsh
         run: |
