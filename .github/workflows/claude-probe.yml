@@ -1,0 +1,52 @@
+name: claude-probe
+# What Claude Desktop does on Windows once CC Switch routes it to HaryAI
+# (scripts/ccswitch.mjs, then scripts/win/claude-probe.mjs): screens read with
+# Windows' own OCR. Nothing is sent and nobody signs in.
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i playwright-core@1
+      - run: python -m pip install -q pillow
+      - name: Screen
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1600 -Height 1200 -Force -ErrorAction Stop; 'resolution set' } catch { "Set-DisplayResolution: $_" }
+          Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          Get-WindowsCapability -Online -Name 'Language.OCR*' | Where-Object State -eq Installed | Select-Object Name
+      - name: CC Switch
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}", MSYS_NO_PATHCONV: "1" }
+        run: |
+          gh release download -R farion1231/cc-switch -p '*-Windows-Portable.zip' -D dl
+          mkdir -p apps/ccswitch && unzip -q dl/CC-Switch-*.zip -d apps/ccswitch
+          mkdir -p "$APPDATA/Claude" && echo '{}' > "$APPDATA/Claude/claude_desktop_config.json"
+          for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v cc-switch.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
+      - name: Import and route
+        shell: bash
+        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}" }
+        run: node scripts/ccswitch.mjs apps/ccswitch/cc-switch.exe en
+      - name: What CC Switch wrote for Claude Desktop
+        shell: bash
+        run: |
+          for d in "$APPDATA/Claude" "$APPDATA/Claude-3p" "$LOCALAPPDATA/Claude-3p"; do [ -d "$d" ] && find "$d" -type f -name '*.json' | while read f; do echo "== $f"; sed -E 's/("[^"]*(key|Key|token|Token)[^"]*" *: *")[^"]+/\1…/g' "$f" | head -40; done; done
+      - name: Claude Desktop
+        shell: pwsh
+        run: |
+          Invoke-WebRequest 'https://claude.ai/api/desktop/win32/x64/offline/latest/redirect' -OutFile Claude.msix
+          Add-AppxPackage -Path .\Claude.msix
+          $app = Get-StartApps | Where-Object { $_.Name -match '^Claude' } | Select-Object -First 1
+          $app
+          # Minimise everything else, then open it from the Start menu entry.
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          Start-Process "shell:AppsFolder\$($app.AppID)"
+      - name: Probe
+        shell: bash
+        run: node scripts/win/claude-probe.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: claude-probe, path: out }
