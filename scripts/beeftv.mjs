@@ -1,6 +1,6 @@
 // BeefTV on Windows, from a fresh install to HaryAI's models in a video node,
-// one marked screenshot per step (out/beeftv/NN-name.png). Nothing is
-// generated, so a run costs nothing.
+// one marked screenshot per step (out/beeftv/NN-name.png, the names the
+// site's BEEFTV_SHOTS use). Nothing is generated, so a run costs nothing.
 //
 //   node scripts/beeftv.mjs <BeefTV.exe>
 //
@@ -73,26 +73,26 @@ await sidebar();
 await nav("插件").click();
 await wait(1500);
 const install = page.locator("button.collection-header-create").first();
-await shot(page, file("插件页"), [install]);
+await shot(page, file("install"), [install]);
 
 // 2. The npm package name, Next.
 await install.click();
 await wait();
 await dialog().getByRole("textbox").fill("beeftv-plugin-haryai");
-await shot(page, file("填包名"), [dialog().getByRole("textbox"), dialog().getByRole("button", { name: /下一步/ })], { crop: dialog() });
+await shot(page, file("package"), [dialog().getByRole("textbox"), dialog().getByRole("button", { name: /下一步/ })], { crop: dialog() });
 
 // 3. The risk checkbox, then Confirm.
 await dialog().getByRole("button", { name: /下一步/ }).click();
 await dialog().getByText("我了解风险，确认安装").waitFor({ timeout: 60000 });
 await dialog().getByText("我了解风险，确认安装").click();
-await shot(page, file("确认安装"), [dialog().getByText("我了解风险，确认安装"), dialog().getByRole("button", { name: /确认安装/ })], { crop: dialog() });
+await shot(page, file("confirm"), [dialog().getByText("我了解风险，确认安装"), dialog().getByRole("button", { name: /确认安装/ })], { crop: dialog() });
 
 // 4. Installed: HaryAI's Settings.
 await dialog().getByRole("button", { name: /确认安装/ }).click();
 await page.getByText("HaryAI", { exact: true }).first().waitFor({ timeout: 120000 });
 await wait(1500);
 const settings = await btn(await inCard("设置", "HaryAI", "无限星河"));
-await shot(page, file("已安装"), [settings]);
+await shot(page, file("installed"), [settings]);
 
 // 5. The key, Save and sync.
 await settings.click();
@@ -100,13 +100,13 @@ await wait(1200);
 const keyInput = dialog().locator("input").first();
 await keyInput.fill(KEY);
 const sync = dialog().getByRole("button", { name: /保存并同步模型/ });
-await shot(page, file("填key"), [keyInput, sync], { crop: dialog() });
+await shot(page, file("key"), [keyInput, sync], { crop: dialog() });
 
 // 6. Synced.
 await sync.click();
 const synced = dialog().getByText(/已同步/);
 await synced.waitFor({ timeout: 60000 });
-await shot(page, file("已同步"), [synced], { crop: dialog() });
+await shot(page, file("synced"), [synced], { crop: dialog() });
 
 // 7. Model configuration: HaryAI's channel, Fetch models (for manual setups
 // and model updates).
@@ -116,7 +116,7 @@ await sidebar();
 await nav("模型配置").click();
 await wait(2000);
 const fetchModels = await btn(await inCard("拉取模型", "HaryAI", "BeefTV 官方算力"));
-await shot(page, file("模型配置"), [fetchModels]);
+await shot(page, file("model-config"), [fetchModels]);
 
 // 8. A video node: its model menu lists HaryAI's models.
 await sidebar();
@@ -128,7 +128,7 @@ await wait(3000);
 await page.getByText(/^Seedance 2\.5/).last().click();
 await wait(1000);
 const menu = await around(page.getByText("默认供应商", { exact: true }).last(), page.getByText(/^Seedance 2\.5 Unlock$/).last());
-await shot(page, file("选模型"), [menu]);
+await shot(page, file("pick-model"), [menu]);
 await page.keyboard.press("Escape");
 await wait(600);
 
@@ -141,7 +141,7 @@ const settingsChip = page.getByText(/^\d+P · /).last();
 await settingsChip.click();
 await wait(800);
 const draftRow = page.getByText("样片预览 (480P)", { exact: true }).last();
-await shot(page, file("样片预览"), [draftRow]);
+await shot(page, file("draft"), [draftRow]);
 await page.keyboard.press("Escape");
 await wait(600);
 

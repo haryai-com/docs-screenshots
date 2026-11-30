@@ -1,0 +1,82 @@
+# docs-screenshots
+
+The marked screenshots on haryai.com/docs, made on GitHub's free Windows and
+macOS runners from a fresh install of each app. Nothing here is drawn by hand:
+when an app changes, rerun its workflow and fetch the result.
+
+## Rerun after an app update
+
+1. `gh workflow run <workflow>.yml -R haryai-com/docs-screenshots` (or the
+   Actions tab). A run takes 5–15 minutes; it fails loudly when the app's flow
+   changed, with `out/not-found.png` or `debug.png` in the artifact.
+2. On the Mac: `node scripts/fetch.mjs <workflow> …` turns the latest
+   successful run's PNGs into the WebPs the site already shows
+   (`~/hongqiao/haryai/public/docs/img/…`). Only existing images are replaced;
+   a new shot is listed and skipped until `src/lib/guides.ts` has a place for
+   it (then `--new`). `--run <id>` takes a given run.
+3. Look at the images, then commit only those paths in haryai.
+
+## What makes what
+
+| Workflow | Script | Site images | Shown on | Cost |
+|---|---|---|---|---|
+| `ccswitch` | `scripts/ccswitch.mjs` (Windows) | `ccswitch/<en\|zh>/` | /docs/setup, CC Switch steps | free |
+| `mac-ccswitch` | `scripts/mac/ccswitch.mjs` | `ccswitch-mac/<en\|zh>/` | same, macOS | free |
+| `codex` | `scripts/codex.mjs` (Windows) | `codex/<en\|zh>/` | /docs/setup, Codex check | ~$0.006 |
+| `mac-codex` | `scripts/mac/codex.mjs` | `codex-mac/<en\|zh>/` | same, macOS | ~$0.006 |
+| `claude` | `scripts/win/claude.mjs` | `claude/<en\|zh>/` | /docs/setup, Claude Desktop check | ~$0.006 |
+| `mac-claude` | `scripts/mac/claude.mjs` | `claude-mac/<en\|zh>/` | same, macOS | ~$0.006 |
+| `beeftv` | `scripts/beeftv.mjs` (Windows) | `beeftv/` | /zh/docs/beeftv | free |
+| `clash`, `mac-clash` | `scripts/clash.mjs`, `scripts/mac/clash.mjs` | `clash/<win\|mac>/` | /zh/docs/network | free (not in fetch.mjs) |
+
+Cost is real requests on the demo key (one short message per language). The
+Codex and Claude workflows run the CC Switch import first, because that is
+how a buyer gets there.
+
+Secrets: `CCSWITCH_LINKS` (the account page's three import links for the demo
+key, made from haryai's `lib/ccswitch.ts`), `HARYAI_KEY` (the demo key, retail
+group), `TUNNEL_PASS` (clash). The key's original is
+`~/.config/haryai/docs-screenshots.key`; pipe it in, never type it.
+
+## How the apps are driven
+
+- **DevTools (exact, preferred).** WebView2 apps on Windows (CC Switch,
+  BeefTV) get a debugging port from the WebView2 policy key; the ChatGPT app
+  (Electron) takes `--remote-debugging-port`. Playwright connects and
+  `scripts/mark.mjs` draws the marks in the page. `scripts/codex-app.mjs` is
+  the ChatGPT/Codex part both systems share.
+- **Reading the screen (when there is no port).** macOS: `scripts/mac/screen.mjs`
+  (Vision OCR in `ocr.swift`, clicks with cliclick, marks by `mark.py`).
+  Windows: `scripts/win/screen.mjs` (`screen.ps1`: Windows OCR, mouse, paste).
+  Same calls on both: `find`, `click`, `shot`, `around`, `grow`.
+
+## Things that cost a run to learn
+
+- macOS `open` waits for Gatekeeper's question: open in the background and
+  click Open (it can come late). Apps are quarantined on purpose so the run
+  sees what a download sees.
+- The macOS runner screen is 1024×768 unless displayplacer sets 1600×1200;
+  Windows takes `Set-DisplayResolution`. Vision skips short button labels on a
+  big screen, so `ocr.swift` also reads overlapping tiles.
+- A Chinese system language reaches apps on macOS but not system dialogs
+  (they need a new login). Windows needs `--lang=zh-CN` for Electron and
+  `Language.OCR~~~zh-CN` for OCR.
+- Codex lives inside the ChatGPT desktop app (since 2026-07). No sign-in is
+  needed on CC Switch's config; the welcome screens are skipped by their
+  words. Windows: OpenAI's MSIX
+  (`persistent.oaistatic.com/codex-app-prod/ChatGPT-x64.msix`), package
+  `OpenAI.Codex`, exe from its manifest.
+- Claude Desktop refuses to start with a debugging port, so it is read off
+  the screen. CC Switch puts it in gateway mode (`Claude-3p`), no sign-in.
+  Windows download: only `claude.ai/api/desktop/win32/x64/msix/latest/redirect`
+  answers a script; the other addresses send a Cloudflare challenge. Under a
+  Chinese input source Return doesn't send: click the send button.
+- Windows OCR splits short words off a line ("Hi!") and puts spaces between
+  Chinese characters; `screen.mjs` joins them back.
+
+## Probes
+
+`probe`, `explore`, `ccswitch-probe`, `mac-probe`, `mac-codex-probe`,
+`mac-claude-probe`, `claude-probe`: one-off looks at a new app (what it shows,
+what it writes), kept as starting points for the next one. `mac-codex-probe`
+sends one message.
