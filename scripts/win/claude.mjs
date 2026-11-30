@@ -41,7 +41,9 @@ for (let i = 0; i < 40; i++) {
   const model = lines.filter((l) => /^deepseek-/.test(l.text)).pop();
   if (!mine || !model) { log("waiting", lines.filter((l) => l.x > w.x + 300).map((l) => l.text).join(" / ").slice(0, 300)); continue; }
   // (the copy button under the answer reads as a stray character or two)
-  answer = lines.filter((l) => l.y > mine.y + mine.height + 4 && l.y < model.y - 60 && l.x > w.x + 300 && !l.text.includes(key) && l.text.trim().length > 2);
+  // The answer is left-aligned, left of the message's bubble (a side panel
+  // can open on the right).
+  answer = lines.filter((l) => l.y > mine.y + mine.height + 4 && l.y < model.y - 60 && l.x > w.x + 300 && l.x < mine.x && !l.text.includes(key) && l.text.trim().length > 2);
   const now = answer.map((l) => l.text).join(" ");
   log("answer?", now.slice(0, 160));
   if (now && now === prev) break;
@@ -49,6 +51,7 @@ for (let i = 0; i < 40; i++) {
 }
 if (!answer.length) { shot(`${OUT}/debug.png`); throw new Error("no answer"); }
 const model = await find(/^deepseek-/, { last: true });
-shot(file("claude-answer"), [grow(around(...answer), 4), model], w);
+// The window's frame has an invisible border on the sides and bottom.
+shot(file("claude-answer"), [grow(around(...answer), 4), model], { x: w.x + 8, y: w.y, width: w.width - 16, height: w.height - 8 });
 console.log(`${n} screenshots in ${OUT}`);
 process.exit(0);
