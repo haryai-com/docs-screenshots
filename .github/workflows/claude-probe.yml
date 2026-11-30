@@ -31,9 +31,12 @@ jobs:
         env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}" }
         run: node scripts/ccswitch.mjs apps/ccswitch/cc-switch.exe en
       - name: What CC Switch wrote for Claude Desktop
-        shell: bash
+        continue-on-error: true
+        shell: pwsh
         run: |
-          for d in "$APPDATA/Claude" "$APPDATA/Claude-3p" "$LOCALAPPDATA/Claude-3p"; do [ -d "$d" ] && find "$d" -type f -name '*.json' | while read f; do echo "== $f"; sed -E 's/("[^"]*(key|Key|token|Token)[^"]*" *: *")[^"]+/\1…/g' "$f" | head -40; done; done; true
+          foreach ($d in "$env:APPDATA\Claude", "$env:APPDATA\Claude-3p", "$env:LOCALAPPDATA\Claude-3p") {
+            if (Test-Path $d) { Get-ChildItem $d -Recurse -Filter *.json | ForEach-Object { "== $($_.FullName)"; (Get-Content $_.FullName -Raw) -replace '("[^"]*(key|Key|token|Token)[^"]*"\s*:\s*")[^"]+', '$1…' } }
+          }
       - name: Claude Desktop
         shell: pwsh
         run: |
