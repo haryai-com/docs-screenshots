@@ -1,0 +1,54 @@
+// Claude Desktop on Windows answering on HaryAI through CC Switch's local
+// route (scripts/ccswitch.mjs has routed it): one short message sent, the
+// answer shot with the model marked (out/claude/<lang>/NN-name.png). No
+// sign-in. Claude refuses a DevTools port, so this reads the screen with
+// Windows' OCR (scripts/win/screen.mjs). One real request (about $0.003).
+//
+//   node scripts/win/claude.mjs <en|zh>
+import { mkdirSync } from "node:fs";
+import { around, click, find, grow, paste, read, setOcrLang, shot, sleep, windowOf } from "./screen.mjs";
+
+const lang = process.argv[2] ?? "en";
+const zh = lang === "zh";
+if (zh) setOcrLang("zh-Hans-CN");
+const OUT = `out/claude/${lang}`;
+mkdirSync(OUT, { recursive: true });
+let n = 0;
+const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
+const MESSAGE = zh ? "你好，用一句话回复我" : "Hi, reply in one sentence";
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+
+// The workflow has opened Claude; the composer shows the routed model's name.
+const label = await find(/^deepseek-/, { wait: 90000, last: true });
+log("ready", label.text);
+await sleep(2000);
+click(label, 0, -50);
+await sleep(500);
+paste(MESSAGE);
+await sleep(800);
+// Send: the round button at the composer's right end.
+click({ x: label.x + label.width + 35, y: label.y, width: 0, height: label.height });
+log("sent");
+
+const w = windowOf("claude");
+log("window", JSON.stringify(w));
+const key = MESSAGE.slice(0, 5);
+let prev = "", answer = [];
+for (let i = 0; i < 40; i++) {
+  await sleep(3000);
+  const { lines } = read();
+  const mine = lines.filter((l) => l.text.includes(key) && l.x > w.x + 300).pop();
+  const model = lines.filter((l) => /^deepseek-/.test(l.text)).pop();
+  if (!mine || !model) { log("waiting", lines.filter((l) => l.x > w.x + 300).map((l) => l.text).join(" / ").slice(0, 300)); continue; }
+  // (the copy button under the answer reads as a stray character or two)
+  answer = lines.filter((l) => l.y > mine.y + mine.height + 4 && l.y < model.y - 60 && l.x > w.x + 300 && !l.text.includes(key) && l.text.trim().length > 2);
+  const now = answer.map((l) => l.text).join(" ");
+  log("answer?", now.slice(0, 160));
+  if (now && now === prev) break;
+  prev = now;
+}
+if (!answer.length) { shot(`${OUT}/debug.png`); throw new Error("no answer"); }
+const model = await find(/^deepseek-/, { last: true });
+shot(file("claude-answer"), [grow(around(...answer), 4), model], w);
+console.log(`${n} screenshots in ${OUT}`);
+process.exit(0);

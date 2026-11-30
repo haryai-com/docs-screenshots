@@ -5,6 +5,7 @@
 #   screen.ps1 paste <text-file>       the file's text pasted (UTF-8)
 #   screen.ps1 key <keys>              SendKeys
 #   screen.ps1 size                    the screen's size
+#   screen.ps1 window <process>        the process's main window, in screen pixels
 param([string]$cmd, [string]$a, [string]$b)
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @"
@@ -13,11 +14,18 @@ public static class Mouse {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
 }
 "@
 [Mouse]::SetProcessDPIAware() | Out-Null
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 switch ($cmd) {
+  "window" {
+    $p = Get-Process -Name $a -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
+    $r = New-Object Mouse+RECT; [Mouse]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
+    "{""x"":$($r.Left),""y"":$($r.Top),""width"":$($r.Right - $r.Left),""height"":$($r.Bottom - $r.Top)}"
+  }
   "size" { "{""width"":$($screen.Width),""height"":$($screen.Height)}" }
   "snap" {
     $bmp = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
@@ -38,6 +46,7 @@ switch ($cmd) {
     [void][Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
     [void][Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
     [void][Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics, ContentType = WindowsRuntime]
+    [void][Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]
     Add-Type -AssemblyName System.Runtime.WindowsRuntime
     $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
     function Await($op, [Type]$t) { $task = $asTask.MakeGenericMethod($t).Invoke($null, @($op)); $task.Wait(-1) | Out-Null; $task.Result }

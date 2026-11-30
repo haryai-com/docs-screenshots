@@ -1,0 +1,58 @@
+name: claude
+# Claude Desktop on Windows answering on HaryAI through CC Switch's route
+# (scripts/win/claude.mjs), after CC Switch imports and routes it
+# (scripts/ccswitch.mjs). No sign-in. One real request on the demo key per
+# language (about $0.003). Artifacts: out/claude/<lang>/.
+on: workflow_dispatch
+jobs:
+  shots:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix: { lang: [en, zh] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i playwright-core@1
+      - run: python -m pip install -q pillow
+      - name: Screen
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1600 -Height 1200 -Force -ErrorAction Stop; 'resolution set' } catch { "Set-DisplayResolution: $_" }
+          Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          # Chinese OCR for the Chinese guide's answer.
+          if ('${{ matrix.lang }}' -eq 'zh') { Add-WindowsCapability -Online -Name 'Language.OCR~~~zh-CN~0.0.1.0' | Select-Object RestartNeeded }
+          Get-WindowsCapability -Online -Name 'Language.OCR*' | Where-Object State -eq Installed | Select-Object Name
+      - name: CC Switch
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}", MSYS_NO_PATHCONV: "1" }
+        run: |
+          gh release download -R farion1231/cc-switch -p '*-Windows-Portable.zip' -D dl
+          mkdir -p apps/ccswitch && unzip -q dl/CC-Switch-*.zip -d apps/ccswitch
+          mkdir -p "$APPDATA/Claude" && echo '{}' > "$APPDATA/Claude/claude_desktop_config.json"
+          for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v cc-switch.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
+      - name: Import and route
+        shell: bash
+        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}" }
+        run: node scripts/ccswitch.mjs apps/ccswitch/cc-switch.exe ${{ matrix.lang }}
+      - name: Claude Desktop
+        shell: pwsh
+        run: |
+          # The /msix/ address redirects to downloads.claude.ai; /offline/ and
+          # /exe/ answer non-browsers with a Cloudflare challenge.
+          curl.exe -sSL -A 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' -o Claude.msix 'https://claude.ai/api/desktop/win32/x64/msix/latest/redirect'
+          (Get-Item Claude.msix).Length
+          Add-AppxPackage -Path .\Claude.msix
+          $app = Get-StartApps | Where-Object { $_.Name -match '^Claude' } | Select-Object -First 1
+          $app
+          # Minimise everything else, then open it from the Start menu entry.
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          Start-Process "shell:AppsFolder\$($app.AppID)"
+      - name: Shots
+        timeout-minutes: 10
+        shell: bash
+        run: node scripts/win/claude.mjs ${{ matrix.lang }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "claude-${{ matrix.lang }}", path: out }

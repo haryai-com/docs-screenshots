@@ -52,6 +52,8 @@ export function paste(text) {
 }
 export const key = (keys) => ps("key", keys);
 export const screenSize = () => JSON.parse(ps("size"));
+/** A process's main window (its frame, in screen pixels). */
+export const windowOf = (proc) => JSON.parse(ps("window", proc));
 export function shot(file, boxes = [], crop) {
   const src = snap();
   const b = join(TMP, "boxes.json"), c = join(TMP, "crop.json");
