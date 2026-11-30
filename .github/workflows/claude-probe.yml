@@ -40,7 +40,10 @@ jobs:
       - name: Claude Desktop
         shell: pwsh
         run: |
-          Invoke-WebRequest 'https://claude.ai/api/desktop/win32/x64/offline/latest/redirect' -OutFile Claude.msix
+          # The /msix/ address redirects to downloads.claude.ai; /offline/ and
+          # /exe/ answer non-browsers with a Cloudflare challenge.
+          curl.exe -sSL -A 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' -o Claude.msix 'https://claude.ai/api/desktop/win32/x64/msix/latest/redirect'
+          (Get-Item Claude.msix).Length
           Add-AppxPackage -Path .\Claude.msix
           $app = Get-StartApps | Where-Object { $_.Name -match '^Claude' } | Select-Object -First 1
           $app
