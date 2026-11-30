@@ -32,18 +32,19 @@ log("sent");
 
 const w = windowOf("claude");
 log("window", JSON.stringify(w));
-const key = MESSAGE.slice(0, 5);
+// The message's line, found by a word OCR doesn't drop.
+const isMine = (t) => (zh ? /句话/ : /reply in one/).test(t);
 let prev = "", answer = [];
 for (let i = 0; i < 40; i++) {
   await sleep(3000);
   const { lines } = read();
-  const mine = lines.filter((l) => l.text.includes(key) && l.x > w.x + 300).pop();
+  const mine = lines.filter((l) => isMine(l.text) && l.x > w.x + 300).pop();
   const model = lines.filter((l) => /^deepseek-/.test(l.text)).pop();
   if (!mine || !model) { log("waiting", lines.filter((l) => l.x > w.x + 300).map((l) => l.text).join(" / ").slice(0, 300)); continue; }
   // (the copy button under the answer reads as a stray character or two)
   // The answer is left-aligned, left of the message's bubble (a side panel
   // can open on the right).
-  answer = lines.filter((l) => l.y > mine.y + mine.height + 4 && l.y < model.y - 60 && l.x > w.x + 300 && l.x < mine.x && !l.text.includes(key) && l.text.trim().length > 2);
+  answer = lines.filter((l) => l.y > mine.y + mine.height + 4 && l.y < model.y - 60 && l.x > w.x + 300 && l.x < mine.x && !isMine(l.text) && l.text.trim().length > 2);
   const now = answer.map((l) => l.text).join(" ");
   log("answer?", now.slice(0, 160));
   if (now && now === prev) break;
