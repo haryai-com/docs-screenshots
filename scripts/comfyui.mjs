@@ -56,11 +56,14 @@ try {
   // 1. Extensions (the Nodes Manager).
   const extensions = button(UI.extensions);
   await shot(page, file("extensions"), [extensions]);
-  await extensions.click();
-  await wait(3000);
+  // The Manager loads after the page: click until its dialog opens.
+  const dialog = page.getByRole("dialog").filter({ has: page.getByPlaceholder(UI.search) }).last();
+  for (let i = 0; i < 10 && !(await dialog.isVisible()); i++) {
+    await extensions.click();
+    await wait(3000);
+  }
 
   // 2. Search for the pack, Install.
-  const dialog = page.getByRole("dialog").last();
   const search = dialog.getByPlaceholder(UI.search).first();
   await search.fill(PACK.search);
   await wait(5000);
