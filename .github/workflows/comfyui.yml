@@ -1,0 +1,35 @@
+name: comfyui
+# Marked screenshots of installing HaryAI's node pack in ComfyUI through its
+# Nodes Manager (scripts/comfyui.mjs), English and Chinese interface, each on
+# a fresh install; nothing is run. The artifacts hold out/comfyui/<lang>/*.png.
+on: workflow_dispatch
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { lang: [en, zh] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: npm i playwright-core@1
+      - run: sudo apt-get install -y -q fonts-noto-cjk >/dev/null
+      - name: ComfyUI
+        # As ComfyUI's manual install with the Manager (docs/installation.md),
+        # on CPU: the runner has no GPU and nothing is generated.
+        run: |
+          git clone -q --depth 1 https://github.com/comfyanonymous/ComfyUI apps/ComfyUI
+          cd apps/ComfyUI
+          pip install -q torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r requirements.txt -r manager_requirements.txt
+          nohup python main.py --cpu --enable-manager --listen 127.0.0.1 --port 8188 > ../comfyui.log 2>&1 &
+      - name: Shots
+        env: { HARYAI_KEY: "${{ secrets.HARYAI_KEY }}" }
+        run: node scripts/comfyui.mjs ${{ matrix.lang }}
+      - if: always()
+        run: mkdir -p out && cp apps/comfyui.log out/comfyui-${{ matrix.lang }}.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "comfyui-${{ matrix.lang }}", path: out }
