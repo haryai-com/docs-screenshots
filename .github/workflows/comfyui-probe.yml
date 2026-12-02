@@ -1,0 +1,31 @@
+name: comfyui-probe
+# A look at a fresh ComfyUI with its Manager (what the node install shows);
+# nothing is generated. The artifact holds out/comfyui-probe/.
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: npm i playwright-core@1
+      - run: sudo apt-get install -y -q fonts-noto-cjk >/dev/null
+      - name: ComfyUI
+        run: |
+          git clone -q --depth 1 https://github.com/comfyanonymous/ComfyUI apps/ComfyUI
+          cd apps/ComfyUI
+          pip install -q torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r requirements.txt -r manager_requirements.txt
+          nohup python main.py --cpu --enable-manager --listen 127.0.0.1 --port 8188 > ../comfyui.log 2>&1 &
+          for i in $(seq 1 120); do curl -sf http://127.0.0.1:8188/ >/dev/null && break; sleep 2; done
+          curl -sf http://127.0.0.1:8188/ >/dev/null
+      - name: Probe
+        run: node scripts/comfyui/probe.mjs
+      - if: always()
+        run: cp apps/comfyui.log out/ 2>/dev/null; ls -R apps/ComfyUI/custom_nodes apps/ComfyUI/user 2>/dev/null | head -50
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: comfyui-probe, path: out }
