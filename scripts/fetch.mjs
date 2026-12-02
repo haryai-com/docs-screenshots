@@ -20,6 +20,7 @@ const DIRS = {
   codex: "codex", "mac-codex": "codex-mac",
   claude: "claude", "mac-claude": "claude-mac",
   beeftv: "beeftv",
+  comfyui: "comfyui",
 };
 
 const args = process.argv.slice(2);

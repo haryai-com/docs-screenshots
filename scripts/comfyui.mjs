@@ -103,7 +103,8 @@ try {
   const templates = button(UI.templates);
   await templates.click();
   await wait(3000);
-  const section = page.getByText(PACK.folder, { exact: true }).last();
+  // The pack's entry in the side list (the heading repeats it once open).
+  const section = page.getByText(PACK.folder, { exact: true }).first();
   await section.click();
   await wait(2500);
   const example = page.getByText(PACK.template, { exact: true }).last();

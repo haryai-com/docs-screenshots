@@ -27,6 +27,7 @@ when an app changes, rerun its workflow and fetch the result.
 | `claude` | `scripts/win/claude.mjs` | `claude/<en\|zh>/` | /docs/setup, Claude Desktop check | ~$0.006 |
 | `mac-claude` | `scripts/mac/claude.mjs` | `claude-mac/<en\|zh>/` | same, macOS | ~$0.006 |
 | `beeftv` | `scripts/beeftv.mjs` (Windows) | `beeftv/` | /zh/docs/beeftv | free |
+| `comfyui` | `scripts/comfyui.mjs` (Linux, Chrome; the pack in `scripts/comfyui-pack.json`) | `comfyui/<en\|zh>/` | /docs/comfyui | free |
 | `clash`, `mac-clash` | `scripts/clash.mjs`, `scripts/mac/clash.mjs` | `clash/<win\|mac>/` | /zh/docs/network | free (not in fetch.mjs) |
 
 Cost is real requests on the demo key (one short message per language). The
@@ -71,6 +72,12 @@ group), `TUNNEL_PASS` (the `explore` probe only). The key's original is
   Windows download: only `claude.ai/api/desktop/win32/x64/msix/latest/redirect`
   answers a script; the other addresses send a Cloudflare challenge. Under a
   Chinese input source Return doesn't send: click the send button.
+- ComfyUI runs on a Linux runner on CPU from its manual install with the
+  Manager (`--enable-manager`): its interface is the same web page Desktop
+  shows. The new Nodes Manager has no Git URL install (the legacy UI needs
+  `--enable-manager-legacy-ui` and `allow_git_url_install = true`), so until
+  the Manager lists a pack it goes into custom_nodes (`install: clone`);
+  locally the Manager installs flagged Registry versions too.
 - Windows OCR splits short words off a line ("Hi!") and puts spaces between
   Chinese characters; `screen.mjs` joins them back.
 
