@@ -1,0 +1,11 @@
+{
+  "_": "The node pack the ComfyUI guide installs (scripts/comfyui.mjs, .github/workflows/comfyui.yml). install: clone (into custom_nodes, before ComfyUI starts) until the Nodes Manager lists it, then manager.",
+  "repo": "https://github.com/haryai-com/comfyui-haryai",
+  "folder": "comfyui-haryai",
+  "install": "clone",
+  "search": "HaryAI",
+  "card": "^HaryAI$",
+  "library": "HaryAI",
+  "template": "HaryAI text to video 480p (Flash)",
+  "nodeType": "HaryAI_Video"
+}

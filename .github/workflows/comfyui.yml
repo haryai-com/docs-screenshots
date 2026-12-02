@@ -1,7 +1,8 @@
 name: comfyui
-# Marked screenshots of installing HaryAI's node pack in ComfyUI through its
-# Nodes Manager (scripts/comfyui.mjs), English and Chinese interface, each on
-# a fresh install; nothing is run. The artifacts hold out/comfyui/<lang>/*.png.
+# Marked screenshots of HaryAI's node pack in ComfyUI (scripts/comfyui.mjs),
+# English and Chinese interface, each on a fresh install; the pack is
+# scripts/comfyui-pack.json. Nothing is run. The artifacts hold
+# out/comfyui/<lang>/*.png.
 on: workflow_dispatch
 jobs:
   shots:
@@ -25,6 +26,11 @@ jobs:
           cd apps/ComfyUI
           pip install -q torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt -r manager_requirements.txt
+          # The pack, as a buyer clones it into custom_nodes (when it is not
+          # installed through the Nodes Manager).
+          if [ "$(jq -r .install ../../scripts/comfyui-pack.json)" = clone ]; then
+            git clone -q --depth 1 "$(jq -r .repo ../../scripts/comfyui-pack.json)" "custom_nodes/$(jq -r .folder ../../scripts/comfyui-pack.json)"
+          fi
           nohup python main.py --cpu --enable-manager --listen 127.0.0.1 --port 8188 > ../comfyui.log 2>&1 &
       - name: Shots
         env: { HARYAI_KEY: "${{ secrets.HARYAI_KEY }}" }
