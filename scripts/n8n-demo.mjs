@@ -158,10 +158,19 @@ try {
   };
   await page.goto(`${BASE}/workflow/new`);
   await pause(2000);
+  await page.keyboard.press("Escape"); // the node panel a new workflow opens with
+  await pause();
   await page.evaluate((text) => navigator.clipboard.writeText(text), JSON.stringify({ nodes, connections }));
-  await page.locator("body").click({ position: { x: 700, y: 450 } });
+  await page.mouse.click(500, 450);
   await page.keyboard.press("Control+v");
-  await pause(2500);
+  await pause(1500);
+  const skip = page.getByRole("button", { name: "Skip", exact: true });
+  if (await skip.isVisible({ timeout: 3000 }).catch(() => false)) {
+    await page.getByText("Don't show again").click().catch(() => {});
+    await skip.click();
+  }
+  await page.locator('[data-test-id="canvas-node"][data-node-name="AI Agent"]').waitFor();
+  await pause(2000);
   await page.keyboard.press("Shift+1"); // zoom to fit
   await pause(2000);
   // Show the tool's settings, then run.
