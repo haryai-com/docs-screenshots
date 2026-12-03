@@ -38,7 +38,7 @@ const UI = lang === "zh"
 // README gives it.
 const PRICED = "doubao-seedance-2-5-flash-261115";
 const PLUGIN_URL = must(process.env.PLUGIN_URL, "PLUGIN_URL").replace(/\/+$/, "");
-const readme = await fetch(`${PLUGIN_URL}/plugins/tasks/haryai/README.md`).then((r) => r.text());
+const readme = await fetch(`${PLUGIN_URL}/README.md`).then((r) => r.text());
 const EXPR = must(readme.split("\n").find((l) => l.startsWith(`| \`${PRICED}\` |`))?.split("`")[3], `${PRICED} in the README`);
 
 // The HaryAI plugin from PLUGIN_URL (its repo's raw base), installed through
@@ -47,18 +47,15 @@ const EXPR = must(readme.split("\n").find((l) => l.startsWith(`| \`${PRICED}\` |
   const base = PLUGIN_URL;
   const login = await fetch(`${BASE}/api/user/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: "root", password: PASSWORD }) }).then((r) => r.json());
   if (!login.success) throw new Error(`sign-in failed: ${login.message}`);
-  const index = await fetch(`${base}/index.json`).then((r) => r.json());
-  const entry = index.plugins.find((p) => p.key === "haryai");
-  const version = entry.versions.find((v) => v.version === entry.latest);
-  const source = await fetch(`${base}/${version.path}`).then((r) => r.text());
-  const icon = Buffer.from(await fetch(`${base}/${entry.iconFile.path}`).then((r) => r.arrayBuffer())).toString("base64");
+  const source = await fetch(`${base}/plugin.js`).then((r) => r.text());
+  const icon = Buffer.from(await fetch(`${base}/icon.svg`).then((r) => r.arrayBuffer())).toString("base64");
   const res = await fetch(`${BASE}/api/plugin/task`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${login.data.access_token}`, "New-Api-User": String(login.data.user.id) },
     body: JSON.stringify({ source, enabled: true, icon: `data:image/svg+xml;base64,${icon}` }),
   }).then((r) => r.json());
   if (!res.success) throw new Error(`plugin upload failed: ${res.message}`);
-  console.log(`HaryAI plugin ${entry.latest} installed`);
+  console.log("HaryAI plugin installed");
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome" });

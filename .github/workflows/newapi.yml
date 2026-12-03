@@ -32,7 +32,7 @@ jobs:
         env:
           HARYAI_KEY: "${{ secrets.HARYAI_KEY }}"
           # The HaryAI plugin, installed by the script before the shots.
-          PLUGIN_URL: https://raw.githubusercontent.com/haryai-com/newapi-plugin-haryai/main
+          PLUGIN_URL: https://raw.githubusercontent.com/sunsiyuan/newapi-plugin-haryai/main
         run: node scripts/newapi.mjs ${{ matrix.lang }} http://127.0.0.1:3000
       - if: always()
         run: mkdir -p out && docker logs new-api > out/newapi-${{ matrix.lang }}.log 2>&1 || true
