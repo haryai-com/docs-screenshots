@@ -58,8 +58,7 @@ try {
   await page.goto(`${BASE}/settings/community-nodes`);
   await pause(2000);
   await page.getByTestId("empty-state").locator("button").or(page.getByRole("button", { name: "Install" })).first().click();
-  const install = page.getByTestId("communityPackageInstall-modal");
-  await install.locator("input").first().fill(PACKAGE);
+  await page.getByTestId("package-name-input").locator("input").or(page.locator('input[data-test-id="package-name-input"]')).first().fill(PACKAGE);
   await pause();
   await page.getByTestId("user-agreement-checkbox").click();
   await pause();
