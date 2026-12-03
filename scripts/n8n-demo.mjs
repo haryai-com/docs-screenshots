@@ -101,7 +101,7 @@ try {
   }
   await tested.waitFor({ timeout: 60_000 });
   await pause(4000);
-  await page.getByTestId("editCredential-modal").locator("..").getByRole("button", { name: /close/i }).first().click().catch(() => page.keyboard.press("Escape"));
+  await page.keyboard.press("Escape");
   await pause();
 
   // 4. The common action: a 4-second 480p clip with Seedance 2.0 mini.
