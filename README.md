@@ -28,6 +28,7 @@ when an app changes, rerun its workflow and fetch the result.
 | `mac-claude` | `scripts/mac/claude.mjs` | `claude-mac/<en\|zh>/` | same, macOS | ~$0.006 |
 | `beeftv` | `scripts/beeftv.mjs` (Windows) | `beeftv/` | /zh/docs/beeftv | free |
 | `comfyui` | `scripts/comfyui.mjs` (Linux, Chrome; the pack in `scripts/comfyui-pack.json`) | `comfyui/<en\|zh>/` | /docs/comfyui | free |
+| `newapi` | `scripts/newapi.mjs` (Linux, Chrome; New API from its official image `calciumion/new-api:latest`, SQLite, root set up by the workflow) | `newapi/<en\|zh>/` | /docs/new-api | free (model list and balance only) |
 | `clash`, `mac-clash` | `scripts/clash.mjs`, `scripts/mac/clash.mjs` | `clash/<win\|mac>/` | /zh/docs/network | free (not in fetch.mjs) |
 | `n8n-demo` | `scripts/n8n-demo.mjs` (Linux, n8n in Docker; secret `N8N_DEMO_KEY`) | — (artifact `demo.mp4`) | n8n Creator Portal, the Verified review video (uploaded 2026-12-03) | ~$0.05 (one Seedance 2.0 mini 480p 4 s; `dry` is free) |
 

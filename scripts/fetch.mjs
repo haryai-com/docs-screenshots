@@ -21,6 +21,7 @@ const DIRS = {
   claude: "claude", "mac-claude": "claude-mac",
   beeftv: "beeftv",
   comfyui: "comfyui",
+  newapi: "newapi",
 };
 
 const args = process.argv.slice(2);

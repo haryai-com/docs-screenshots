@@ -1,0 +1,41 @@
+name: newapi
+# Marked screenshots of HaryAI added as a channel of New API (the gateway a
+# reseller runs; scripts/newapi.mjs), English and Chinese interface, each on
+# a fresh New API from its official image. Fetching the models and the
+# balance is free; nothing is generated. The artifacts hold
+# out/newapi/<lang>/*.png.
+on: workflow_dispatch
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { lang: [en, zh] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i playwright-core@1
+      - run: sudo apt-get install -y -q fonts-noto-cjk >/dev/null
+      - name: New API
+        # As New API's README runs it (SQLite), then its first-run setup.
+        run: |
+          docker run -d --name new-api -p 3000:3000 -e TZ=Asia/Shanghai -v "$PWD/apps/new-api:/data" calciumion/new-api:latest
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/api/status >/dev/null && break; sleep 2; done
+          docker exec new-api /new-api --version || docker image inspect calciumion/new-api:latest --format '{{index .Config.Labels "org.opencontainers.image.version"}}'
+          echo "NEWAPI_PASSWORD=$(openssl rand -hex 12)" >> "$GITHUB_ENV"
+      - name: Setup
+        run: |
+          curl -sf -X POST http://127.0.0.1:3000/api/setup -H 'Content-Type: application/json' \
+            -d "{\"username\":\"root\",\"password\":\"$NEWAPI_PASSWORD\",\"confirmPassword\":\"$NEWAPI_PASSWORD\",\"SelfUseModeEnabled\":false,\"DemoSiteEnabled\":false}"
+      - name: Shots
+        env:
+          HARYAI_KEY: "${{ secrets.HARYAI_KEY }}"
+          # The HaryAI plugin, installed by the script before the shots.
+          PLUGIN_URL: https://raw.githubusercontent.com/haryai-com/newapi-plugin-haryai/main
+        run: node scripts/newapi.mjs ${{ matrix.lang }} http://127.0.0.1:3000
+      - if: always()
+        run: mkdir -p out && docker logs new-api > out/newapi-${{ matrix.lang }}.log 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "newapi-${{ matrix.lang }}", path: out }
