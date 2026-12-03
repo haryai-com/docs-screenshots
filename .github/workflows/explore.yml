@@ -32,7 +32,7 @@ jobs:
             for i in $(seq 1 90); do find "$LOCALAPPDATA" "$PROGRAMFILES" -maxdepth 3 -iname 'workbuddy.exe' 2>/dev/null > wb-path.txt; [ -s wb-path.txt ] && break; sleep 5; done
             sleep 30; cat wb-path.txt; taskkill //F //IM WorkBuddy.exe //T || true
           fi
-          curl -sL -o cloudflared.exe https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe
+          curl -sL --retry 5 --retry-all-errors -o cloudflared.exe https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe
       - name: Start
         shell: bash
         run: |
