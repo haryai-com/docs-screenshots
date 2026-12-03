@@ -10,7 +10,7 @@
 // The agent's tool call reads that task (Get Task), which is free; the agent
 // talks to DeepSeek through n8n's OpenAI Chat Model on HaryAI's base URL.
 import { mkdirSync, writeFileSync } from "node:fs";
-import { chromium } from "playwright-core";
+import { chromium, selectors } from "playwright-core";
 
 const BASE = "http://localhost:5678";
 const KEY = process.env.N8N_DEMO_KEY;
@@ -21,6 +21,7 @@ mkdirSync(OUT, { recursive: true });
 const PACKAGE = "n8n-nodes-haryai";
 const OWNER = { email: "demo@haryai.com", firstName: "HaryAI", lastName: "Demo", password: "HaryAI-demo-2026" };
 
+selectors.setTestIdAttribute("data-test-id"); // n8n's attribute
 const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", slowMo: 120 });
 const size = { width: 1440, height: 900 };
 const context = await browser.newContext({ viewport: size, recordVideo: { dir: OUT, size }, locale: "en-US" });
