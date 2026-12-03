@@ -1,19 +1,19 @@
 // New API (QuantumNous/new-api, the gateway a reseller runs) with HaryAI
 // added as one channel, one marked screenshot per step
-// (out/newapi/<lang>/NN-name.png): Create channel, the New API provider,
-// address and key, Fetch from Upstream, the models ticked, HaryAI under
-// Upstream task plugins, Create, a model's official price pasted into its
-// Pricing (the expression read from the plugin's README, the one copy), the
-// channel's balance. The HaryAI plugin must be installed (the workflow
-// uploads it). Fetching the model
-// list and the balance are free, so a run costs nothing.
+// (out/newapi/<lang>/NN-name.png): the HaryAI plugin through Upload plugin
+// and Import from URL, Create channel, the New API provider, address and
+// key, Fetch from Upstream, the models ticked, HaryAI under Upstream task
+// plugins, Create, a model's official price pasted into its Pricing (the
+// expression read from the plugin's README at PLUGIN_URL, the one copy), the
+// channel's balance. Fetching the model list and the balance is free, so a
+// run costs nothing.
 //
 //   HARYAI_KEY=… node scripts/newapi.mjs <en|zh> [http://127.0.0.1:3000]
 //
 // New API must be set up with root / NEWAPI_PASSWORD (the workflow does it
 // through /api/setup). The key is shown masked: the shot only shows where it
 // goes.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { around, shot, VIEW } from "./mark.mjs";
 
@@ -31,8 +31,8 @@ const OUT = `out/newapi/${lang}`;
 mkdirSync(OUT, { recursive: true });
 // New API's own labels (web/src/i18n/locales); its language follows the browser's.
 const UI = lang === "zh"
-  ? { models: /^模型$/, pricing: "定价", exprMode: "表达式编辑器", visualMode: /可视化编辑器/, savePrice: /保存模型价格/, name: /^名称/, menu: /打开菜单/, query: /查询余额/, update: /更新余额/, create: /^\s*创建渠道\s*$/, search: /搜索提供商/, address: /留空使用默认/, key: /输入此渠道的 API 密钥/, fetch: /从上游获取/, selectAll: /全选 .* 中的模型/, plugins: /选择上游网关已安装的任务插件/ }
-  : { models: /^Models$/, pricing: "Pricing", exprMode: "Expression editor", visualMode: /Visual editor/, savePrice: /Save model prices/, name: /^Name/, menu: /Open menu/, query: /Query Balance/, update: /Update Balance/, create: /^\s*Create Channel\s*$/, search: /Search providers/, address: /Leave empty to use default/, key: /Enter API key for this channel/, fetch: /Fetch from Upstream/, selectAll: /Select all models in /, plugins: /Select the task plugins installed/ };
+  ? { uploadPlugin: /上传插件/, fetchSource: /^\s*拉取\s*$/, upload: /^\s*上传\s*$/, sourceUrl: /github\.com\/owner/, models: /^模型$/, pricing: "定价", exprMode: "表达式编辑器", visualMode: /可视化编辑器/, savePrice: /保存模型价格/, name: /^名称/, menu: /打开菜单/, query: /查询余额/, update: /更新余额/, create: /^\s*创建渠道\s*$/, search: /搜索提供商/, address: /留空使用默认/, key: /输入此渠道的 API 密钥/, fetch: /从上游获取/, selectAll: /全选 .* 中的模型/, plugins: /选择上游网关已安装的任务插件/ }
+  : { uploadPlugin: /Upload plugin/, fetchSource: /^\s*Fetch\s*$/, upload: /^\s*Upload\s*$/, sourceUrl: /github\.com\/owner/, models: /^Models$/, pricing: "Pricing", exprMode: "Expression editor", visualMode: /Visual editor/, savePrice: /Save model prices/, name: /^Name/, menu: /Open menu/, query: /Query Balance/, update: /Update Balance/, create: /^\s*Create Channel\s*$/, search: /Search providers/, address: /Leave empty to use default/, key: /Enter API key for this channel/, fetch: /Fetch from Upstream/, selectAll: /Select all models in /, plugins: /Select the task plugins installed/ };
 
 // The model the pricing step shows, and its official price as the plugin's
 // README gives it.
@@ -41,22 +41,10 @@ const PLUGIN_URL = must(process.env.PLUGIN_URL, "PLUGIN_URL").replace(/\/+$/, ""
 const readme = await fetch(`${PLUGIN_URL}/README.md`).then((r) => r.text());
 const EXPR = must(readme.split("\n").find((l) => l.startsWith(`| \`${PRICED}\` |`))?.split("`")[3], `${PRICED} in the README`);
 
-// The HaryAI plugin from PLUGIN_URL (its repo's raw base), installed through
-// New API's own upload API before the shots.
-{
-  const base = PLUGIN_URL;
-  const login = await fetch(`${BASE}/api/user/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: "root", password: PASSWORD }) }).then((r) => r.json());
-  if (!login.success) throw new Error(`sign-in failed: ${login.message}`);
-  const source = await fetch(`${base}/plugin.js`).then((r) => r.text());
-  const icon = Buffer.from(await fetch(`${base}/icon.svg`).then((r) => r.arrayBuffer())).toString("base64");
-  const res = await fetch(`${BASE}/api/plugin/task`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${login.data.access_token}`, "New-Api-User": String(login.data.user.id) },
-    body: JSON.stringify({ source, enabled: true, icon: `data:image/svg+xml;base64,${icon}` }),
-  }).then((r) => r.json());
-  if (!res.success) throw new Error(`plugin upload failed: ${res.message}`);
-  console.log("HaryAI plugin installed");
-}
+// The address the guide gives for the plugin; New API's "Import from URL"
+// fetches it in the browser. PLUGIN_FILE (a local plugin.js) answers it
+// instead, before the site serves the file.
+const SOURCE = "https://haryai.com/newapi/plugin.js";
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome" });
 const context = await browser.newContext({ viewport: { width: VIEW.width, height: VIEW.height }, deviceScaleFactor: 2, locale: lang === "zh" ? "zh-CN" : "en-US" });
@@ -81,6 +69,34 @@ try {
   const res = await login;
   if (!(await res.json()).success) throw new Error(`sign-in failed: HTTP ${res.status()}`);
   await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30000 });
+
+  // Plugins, Upload plugin, Import from URL, Fetch, Upload.
+  if (process.env.PLUGIN_FILE) {
+    const body = readFileSync(process.env.PLUGIN_FILE, "utf8");
+    await page.route(SOURCE, (route) => route.fulfill({ body, contentType: "text/javascript", headers: { "Access-Control-Allow-Origin": "*" } }));
+  }
+  await page.goto(`${BASE}/task-plugins`);
+  await wait(3000);
+  const uploadPlugin = page.getByRole("button", { name: UI.uploadPlugin }).first();
+  await shot(page, file("upload"), [uploadPlugin]);
+  await uploadPlugin.click();
+  await wait(2000);
+  const uploadDialog = page.getByRole("dialog").last();
+  const sourceUrl = uploadDialog.getByPlaceholder(UI.sourceUrl);
+  await sourceUrl.fill(SOURCE);
+  const fetchSource = uploadDialog.getByRole("button", { name: UI.fetchSource });
+  await fetchSource.click();
+  await uploadDialog.locator("text=sunsiyuan_haryai").or(uploadDialog.locator("text=HaryAI for New API")).first().waitFor({ timeout: 30000 });
+  await wait(1000);
+  const upload = uploadDialog.getByRole("button", { name: UI.upload });
+  // The address and Fetch side by side: one box, so two arrows don't cross.
+  await shot(page, file("import"), [await around(sourceUrl, fetchSource), upload]);
+  const uploaded = page.waitForResponse((r) => r.url().includes("/api/plugin/task") && r.request().method() === "POST");
+  await upload.click();
+  if (!(await (await uploaded).json()).success) throw new Error("plugin upload failed");
+  await wait(2000);
+  await page.keyboard.press("Escape");
+  await wait(1000);
 
   // Channels, Create channel.
   await page.goto(`${BASE}/channels`);
