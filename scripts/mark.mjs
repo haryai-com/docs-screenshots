@@ -11,9 +11,12 @@ const RED = "#ef2323";
  *  desktop, and the size is lost when the app reloads, so it is set again
  *  before every shot (no change when it already holds). */
 export const VIEW = { width: 1280, height: 900, deviceScaleFactor: 2, mobile: false };
-let session;
+// One DevTools session per page: an app with two windows (WorkBuddy's
+// settings) shoots both.
+const sessions = new WeakMap();
 async function view(page) {
-  session ??= await page.context().newCDPSession(page);
+  if (!sessions.has(page)) sessions.set(page, await page.context().newCDPSession(page));
+  const session = sessions.get(page);
   const now = await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]);
   if (now[0] === VIEW.width && now[1] === VIEW.height && now[2] === VIEW.deviceScaleFactor) return;
   await session.send("Emulation.setDeviceMetricsOverride", VIEW);
@@ -24,7 +27,7 @@ async function view(page) {
 /** A screenshot at that size (Playwright's own uses the window's), or of
  *  the region `clip` only. */
 async function capture(page, file, clip) {
-  const { data } = await session.send("Page.captureScreenshot", { format: "png", ...(clip ? { clip: { ...clip, scale: 1 } } : {}) });
+  const { data } = await sessions.get(page).send("Page.captureScreenshot", { format: "png", ...(clip ? { clip: { ...clip, scale: 1 } } : {}) });
   writeFileSync(file, Buffer.from(data, "base64"));
 }
 
