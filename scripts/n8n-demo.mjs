@@ -142,7 +142,8 @@ try {
     },
     {
       name: "DeepSeek (HaryAI)", type: "@n8n/n8n-nodes-langchain.lmChatOpenAi", typeVersion: latest("@n8n/n8n-nodes-langchain.lmChatOpenAi"), position: [180, 220],
-      parameters: { model: { __rl: true, mode: "id", value: "deepseek-flash" }, options: { maxTokens: 4096 } },
+      // Chat Completions: HaryAI's Responses replies lack annotations, which n8n's LangChain reads.
+      parameters: { model: { __rl: true, mode: "id", value: "deepseek-flash" }, responsesApiEnabled: false, options: { maxTokens: 4096 } },
       credentials: { openAiApi: { id: openAi.id, name: openAi.name } },
     },
     {
