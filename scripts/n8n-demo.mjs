@@ -73,7 +73,7 @@ try {
   await page.getByTestId("canvas-plus-button").click();
   await page.getByTestId("node-creator-search-bar").fill("HaryAI");
   await pause();
-  await page.getByTestId("node-creator").getByTestId("item-iterator-item").filter({ hasText: /^\s*HaryAI\b/ }).first().click();
+  await page.getByTestId("node-creator").getByTestId("item-iterator-item").filter({ hasText: "Make videos with Seedance" }).first().click();
   await pause();
   await page.getByTestId("node-creator").getByTestId("item-iterator-item").filter({ hasText: "Generate a video and wait for it" }).first().click();
   await pause(2000);
