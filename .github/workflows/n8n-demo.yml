@@ -1,7 +1,9 @@
 name: n8n-demo
 # The n8n Verified demo video for n8n-nodes-haryai (scripts/n8n-demo.mjs):
 # one take on a fresh self-hosted n8n. "dry" rehearses without generating.
-# The artifact holds out/n8n-demo/demo.mp4.
+# n8n 3 installs only verified packages unless N8N_UNVERIFIED_PACKAGES_ENABLED
+# is true, which a package under review needs. The artifact holds
+# out/n8n-demo/demo.mp4.
 on:
   workflow_dispatch:
     inputs:
@@ -17,7 +19,7 @@ jobs:
       - name: n8n
         run: |
           docker run -d --name n8n -p 5678:5678 \
-            -e N8N_SECURE_COOKIE=false -e N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE=true \
+            -e N8N_SECURE_COOKIE=false -e N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE=true -e N8N_UNVERIFIED_PACKAGES_ENABLED=true \
             -e N8N_DIAGNOSTICS_ENABLED=false -e N8N_PERSONALIZATION_ENABLED=false \
             n8nio/n8n:latest
           for i in $(seq 90); do curl -sf localhost:5678/healthz/readiness && curl -sf localhost:5678/rest/settings >/dev/null && break; sleep 2; done
