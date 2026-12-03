@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm i playwright-core@1 && npx playwright-core install ffmpeg
+      - run: npm i playwright-core@1 && npx playwright-core install ffmpeg && sudo apt-get install -y -q ffmpeg >/dev/null
       - name: n8n
         run: |
           docker run -d --name n8n -p 5678:5678 \

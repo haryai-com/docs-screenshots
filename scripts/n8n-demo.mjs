@@ -60,7 +60,7 @@ try {
   await page.getByTestId("empty-state").locator("button").or(page.getByRole("button", { name: "Install" })).first().click();
   await page.getByTestId("package-name-input").locator("input").or(page.locator('input[data-test-id="package-name-input"]')).first().fill(PACKAGE);
   await pause();
-  await page.getByTestId("user-agreement-checkbox").click();
+  await page.getByText("I understand the risks of installing unverified code").click();
   await pause();
   await page.getByTestId("install-community-package-button").click();
   await page.getByTestId("community-package-card").filter({ hasText: PACKAGE }).waitFor({ timeout: 180_000 });
