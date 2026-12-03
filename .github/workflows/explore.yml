@@ -39,12 +39,12 @@ jobs:
           for hive in HKLM HKCU; do for exe in BeefTV.exe cc-switch.exe; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v "$exe" /t REG_SZ /d "--remote-debugging-port=9222" /f; done; done
           powershell -NoProfile -Command "(New-Object -ComObject Shell.Application).MinimizeAll()"
           if [ "${{ inputs.app }}" = ccswitch ]; then dir=apps/ccswitch; exe=cc-switch.exe
-          elif [ "${{ inputs.app }}" = workbuddy ]; then w=$(head -1 wb-path.txt); dir=$(realpath --relative-to="$PWD" "$(dirname "$w")"); exe="$(basename "$w") --remote-debugging-port=9222"
+          elif [ "${{ inputs.app }}" = workbuddy ]; then w=$(head -1 wb-path.txt); dir=$(dirname "$w"); exe="$(basename "$w") --remote-debugging-port=9222"
           else dir=apps/beeftv; exe=BeefTV.exe; fi
           # Scheduled tasks, not children of this step: the runner ends a
           # step's processes when the step ends.
           here=$(cygpath -w "$PWD")
-          printf 'cd /d "%s"\r\nstart "" %s\r\n' "$(cygpath -w "$PWD/$dir")" "$exe" > app.cmd
+          printf 'cd /d "%s"\r\nstart "" %s\r\n' "$(cygpath -w "$(cd "$dir" && pwd)")" "$exe" > app.cmd
           printf '"%s\\cloudflared.exe" tunnel --no-autoupdate --url http://127.0.0.1:9222 --http-host-header 127.0.0.1:9222 > "%s\\tunnel.log" 2>&1\r\n' "$here" "$here" > tunnel.cmd
           cat app.cmd tunnel.cmd
           schtasks /create /tn app /tr "$here\\app.cmd" /sc once /st 23:59 /it /f
@@ -54,7 +54,7 @@ jobs:
           for i in $(seq 1 60); do curl -s 127.0.0.1:9222/json/version >/dev/null && echo cdp up && break; sleep 2; done
           for i in $(seq 1 60); do grep -q 'https://[a-z0-9-]*\.trycloudflare\.com' tunnel.log && break; sleep 2; done
           mkdir -p tunnel && grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' tunnel.log | head -1 | openssl enc -aes-256-cbc -pbkdf2 -pass env:TUNNEL_PASS -out tunnel/url.enc
-          { tasklist | grep -iE 'beeftv|cc-switch|workbuddy|cloudflared|msedgewebview' ; netstat -ano | grep 9222; curl -s 127.0.0.1:9222/json/version; cat tunnel.log; } > tunnel/diag.txt 2>&1 || true
+          { cat app.cmd; tasklist | grep -iE 'beeftv|cc-switch|workbuddy|cloudflared|msedgewebview' ; netstat -ano | grep 9222; curl -s 127.0.0.1:9222/json/version; cat tunnel.log; } > tunnel/diag.txt 2>&1 || true
         env: { MSYS_NO_PATHCONV: "1", TUNNEL_PASS: "${{ secrets.TUNNEL_PASS }}" }
       # The tunnel address, encrypted: open it with the pass in
       # ~/.config/haryai/docs-screenshots-tunnel.pass.
