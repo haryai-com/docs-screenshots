@@ -67,13 +67,13 @@ try {
   await page.getByTestId("community-package-card").filter({ hasText: PACKAGE }).waitFor({ timeout: 180_000 });
   await pause(3000);
 
-  // 2. A new workflow with the HaryAI Seedance node.
+  // 2. A new workflow with the HaryAI node (Video resource).
   await page.goto(`${BASE}/workflow/new`);
   await pause(2000);
   await page.getByTestId("canvas-plus-button").click();
-  await page.getByTestId("node-creator-search-bar").fill("HaryAI Seedance");
+  await page.getByTestId("node-creator-search-bar").fill("HaryAI");
   await pause();
-  await page.getByTestId("node-creator").getByTestId("item-iterator-item").filter({ hasText: "HaryAI Seedance" }).first().click();
+  await page.getByTestId("node-creator").getByTestId("item-iterator-item").filter({ hasText: /^\s*HaryAI\b/ }).first().click();
   await pause();
   await page.getByTestId("node-creator").getByTestId("item-iterator-item").filter({ hasText: "Generate a video and wait for it" }).first().click();
   await pause(2000);
@@ -147,15 +147,15 @@ try {
       credentials: { openAiApi: { id: openAi.id, name: openAi.name } },
     },
     {
-      name: "HaryAI Seedance", type: `${PACKAGE}.haryAiSeedanceTool`, typeVersion: 1, position: [380, 220],
-      parameters: { operation: "get", taskId: "={{ $fromAI('taskId', 'The HaryAI video task ID') }}" },
+      name: "HaryAI", type: `${PACKAGE}.haryAiTool`, typeVersion: 1, position: [380, 220],
+      parameters: { resource: "video", operation: "get", taskId: "={{ $fromAI('taskId', 'The HaryAI video task ID') }}" },
       credentials: { haryAiApi: { id: haryai.id, name: haryai.name } },
     },
   ];
   const connections = {
     [nodes[0].name]: { main: [[{ node: "AI Agent", type: "main", index: 0 }]] },
     "DeepSeek (HaryAI)": { ai_languageModel: [[{ node: "AI Agent", type: "ai_languageModel", index: 0 }]] },
-    "HaryAI Seedance": { ai_tool: [[{ node: "AI Agent", type: "ai_tool", index: 0 }]] },
+    "HaryAI": { ai_tool: [[{ node: "AI Agent", type: "ai_tool", index: 0 }]] },
   };
   await page.goto(`${BASE}/workflow/new`);
   await pause(2000);
@@ -175,7 +175,7 @@ try {
   await page.keyboard.press("Shift+1"); // zoom to fit
   await pause(2000);
   // Show the tool's settings, then run.
-  await page.locator('[data-test-id="canvas-node"][data-node-name="HaryAI Seedance"]').dblclick();
+  await page.locator('[data-test-id="canvas-node"][data-node-name="HaryAI"]').dblclick();
   await pause(4000);
   await page.getByTestId("ndv-close-button").click().catch(() => page.keyboard.press("Escape"));
   await pause();
