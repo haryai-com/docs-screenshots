@@ -89,9 +89,19 @@ try {
   await modal.getByTestId("parameter-input-apiKey").locator("input").fill(KEY);
   await pause();
   await page.getByTestId("credential-save-button").click();
-  await page.getByText("Connection tested successfully").waitFor({ timeout: 60_000 });
-  await pause(3500);
-  await page.keyboard.press("Escape");
+  // n8n 3 tests the credential on save and closes the dialog when it passes;
+  // reopen it to show the result (saving again reruns the test).
+  await page.getByText("Credential successfully created").waitFor({ timeout: 60_000 });
+  await pause(2000);
+  await page.getByTestId("credential-edit-button").first().click();
+  await page.getByTestId("editCredential-modal").waitFor();
+  const tested = page.getByText("Connection tested successfully");
+  if (!(await tested.isVisible({ timeout: 6000 }).catch(() => false))) {
+    await page.getByTestId("credential-save-button").click();
+  }
+  await tested.waitFor({ timeout: 60_000 });
+  await pause(4000);
+  await page.getByTestId("editCredential-modal").locator("..").getByRole("button", { name: /close/i }).first().click().catch(() => page.keyboard.press("Escape"));
   await pause();
 
   // 4. The common action: a 4-second 480p clip with Seedance 2.0 mini.
