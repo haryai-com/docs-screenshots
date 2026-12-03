@@ -62,7 +62,7 @@ try {
   await pause();
   await page.getByText("I understand the risks of installing unverified code").click();
   await pause();
-  await page.getByTestId("install-community-package-button").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Install", exact: true }).click();
   await page.getByTestId("community-package-card").filter({ hasText: PACKAGE }).waitFor({ timeout: 180_000 });
   await pause(3000);
 
