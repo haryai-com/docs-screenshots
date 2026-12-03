@@ -24,10 +24,13 @@ jobs:
           # WorkBuddy (China edition): the installer winget's Tencent.WorkBuddy
           # points at; NSIS, per-user, silent.
           if [ "${{ inputs.app }}" = workbuddy ]; then
-            curl -sL -o dl/workbuddy.exe "$(gh api repos/microsoft/winget-pkgs/contents/manifests/t/Tencent/WorkBuddy -q '[.[].name|select(test("^[0-9]"))]|sort_by(split(".")|map(tonumber))|last' | xargs -I{} gh api repos/microsoft/winget-pkgs/contents/manifests/t/Tencent/WorkBuddy/{}/Tencent.WorkBuddy.installer.yaml -H 'Accept: application/vnd.github.raw' | grep -m1 -oE 'https://[^ ]+\.exe')"
-            ls -la dl/workbuddy.exe
-            powershell -NoProfile -Command "Start-Process -Wait dl/workbuddy.exe -ArgumentList '/S'"
-            find "$LOCALAPPDATA" "$PROGRAMFILES" -maxdepth 3 -iname 'workbuddy.exe' 2>/dev/null | tee wb-path.txt
+            url=$(gh api repos/microsoft/winget-pkgs/contents/manifests/t/Tencent/WorkBuddy -q '[.[].name|select(test("^[0-9]"))]|sort_by(split(".")|map(tonumber))|last' | xargs -I{} gh api repos/microsoft/winget-pkgs/contents/manifests/t/Tencent/WorkBuddy/{}/Tencent.WorkBuddy.installer.yaml -H 'Accept: application/vnd.github.raw' | grep -m1 -oE 'https://[^ ]+\.exe')
+            echo "$url"; time curl -sSL --max-time 900 -o dl/workbuddy.exe "$url"; ls -la dl/workbuddy.exe
+            # The installer starts WorkBuddy when it's done and doesn't exit
+            # until then: wait for the exe instead, then close what it started.
+            powershell -NoProfile -Command "Start-Process dl/workbuddy.exe -ArgumentList '/S'"
+            for i in $(seq 1 90); do find "$LOCALAPPDATA" "$PROGRAMFILES" -maxdepth 3 -iname 'workbuddy.exe' 2>/dev/null > wb-path.txt; [ -s wb-path.txt ] && break; sleep 5; done
+            sleep 30; cat wb-path.txt; taskkill //F //IM WorkBuddy.exe //T || true
           fi
           curl -sL -o cloudflared.exe https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe
       - name: Start
