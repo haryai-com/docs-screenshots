@@ -7,8 +7,8 @@ on:
   workflow_dispatch:
     inputs:
       model:
-        description: "Model the Claude Desktop import routes to (deepseek-flash, MiniMax-M4, …)"
-        default: deepseek-flash
+        description: "Pin Claude Desktop's import to one model (MiniMax-M4, …); any = the link's own slots"
+        default: any
 jobs:
   shots:
     runs-on: macos-latest

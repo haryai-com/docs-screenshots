@@ -16,9 +16,12 @@ const OUT = `out/claude-mac/${lang}`;
 mkdirSync(OUT, { recursive: true });
 let n = 0;
 const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
-// The routed model's name under the composer: MODEL (workflow input) or any
-// DeepSeek model.
-const MODEL_RE = process.env.MODEL ? new RegExp(`^${process.env.MODEL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i") : /^deepseek-/;
+// The routed model's name under the composer: any of the models the import
+// routed (HaryAI's link fills Claude Desktop's slots with several), or MODEL
+// when the workflow pins one.
+const MODEL_RE = process.env.MODEL && process.env.MODEL !== "any"
+  ? new RegExp(`^${process.env.MODEL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i")
+  : /^(deepseek-|MiniMax-)/i;
 const MESSAGE = zh ? "你好，用一句话回复我" : "Hi, reply in one sentence";
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 

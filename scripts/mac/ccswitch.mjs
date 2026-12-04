@@ -14,7 +14,7 @@ const lang = process.argv[2] ?? "en";
 const links = JSON.parse(process.env.CCSWITCH_LINKS ?? "{}");
 // MODEL (workflow input): route Claude Desktop to another model than the
 // link's own (the account page's links carry the default model).
-if (process.env.MODEL && links["claude-desktop"]) {
+if (process.env.MODEL && process.env.MODEL !== "any" && links["claude-desktop"]) {
   const u = new URL(links["claude-desktop"]);
   u.searchParams.set("model", process.env.MODEL);
   links["claude-desktop"] = u.toString();
