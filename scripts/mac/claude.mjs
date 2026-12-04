@@ -16,6 +16,9 @@ const OUT = `out/claude-mac/${lang}`;
 mkdirSync(OUT, { recursive: true });
 let n = 0;
 const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
+// The routed model's name under the composer: MODEL (workflow input) or any
+// DeepSeek model.
+const MODEL_RE = process.env.MODEL ? new RegExp(`^${process.env.MODEL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i") : /^deepseek-/;
 const MESSAGE = zh ? "你好，用一句话回复我" : "Hi, reply in one sentence";
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
@@ -27,7 +30,7 @@ let label;
 for (let i = 0; i < 45 && !label; i++) {
   await sleep(2000);
   const { lines } = read();
-  label = lines.filter((l) => /^deepseek-/.test(l.text)).pop();
+  label = lines.filter((l) => MODEL_RE.test(l.text)).pop();
   const ask = lines.filter((l) => /^(Open|打开|Not now|以后|暂不)$/.test(l.text)).pop();
   if (!label && ask) click(button(ask));
 }

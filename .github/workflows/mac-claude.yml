@@ -3,7 +3,12 @@ name: mac-claude
 # (scripts/mac/claude.mjs), after CC Switch imports and routes it
 # (scripts/mac/ccswitch.mjs). No sign-in. One real request on the demo key
 # per language (about $0.003). Artifacts: out/claude-mac/<lang>/.
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Model the Claude Desktop import routes to (deepseek-flash, MiniMax-M4, …)"
+        default: deepseek-flash
 jobs:
   shots:
     runs-on: macos-latest
@@ -32,7 +37,7 @@ jobs:
           (open apps/*.app &)
       - name: Import and route
         timeout-minutes: 15
-        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}" }
+        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}", MODEL: "${{ inputs.model }}" }
         run: node scripts/mac/ccswitch.mjs ${{ matrix.lang }}
       - name: Claude Desktop
         run: |
@@ -40,6 +45,7 @@ jobs:
           xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" /Applications/Claude.app
       - name: Shots
         timeout-minutes: 10
+        env: { MODEL: "${{ inputs.model }}" }
         run: node scripts/mac/claude.mjs ${{ matrix.lang }}
       - uses: actions/upload-artifact@v4
         if: always()
