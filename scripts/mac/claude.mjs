@@ -57,7 +57,7 @@ for (let i = 0; i < 40; i++) {
   await sleep(3000);
   const { lines } = read();
   const mine = lines.filter((l) => l.text.includes(MESSAGE.slice(0, 6)) && l.x > w.x + 300).pop();
-  const model = lines.filter((l) => /^deepseek-/.test(l.text)).pop();
+  const model = lines.filter((l) => MODEL_RE.test(l.text)).pop();
   if (!mine || !model) { log("waiting", mine ? "" : "message not read", model ? "" : "model not read", lines.filter((l) => l.x > w.x + 300).map((l) => l.text).join(" / ").slice(0, 300)); continue; }
   // (the copy button under the answer reads as a stray character or two)
   answer = lines.filter((l) => l.y > mine.y + mine.height + 4 && l.y < model.y - 60 && l.x > w.x + 300 && !l.text.includes(MESSAGE.slice(0, 6)) && l.text.trim().length > 2);
@@ -67,8 +67,17 @@ for (let i = 0; i < 40; i++) {
   prev = now;
 }
 if (!answer.length) { execFileSync("screencapture", ["-x", `${OUT}/debug.png`]); throw new Error("no answer"); }
-const model = await find(/^deepseek-/, { last: true });
+const model = await find(MODEL_RE, { last: true });
 shot(file("claude-answer"), [grow(around(...answer), 4), model], { x: w.x, y: w.y, width: w.width, height: w.height });
+
+// The model menu: every model the import routed (one per slot), each under
+// its own name. Opened from the model's name under the composer.
+click(model);
+await sleep(1500);
+const menu = read().lines.filter((l) => l.y < model.y && l.x > w.x + 300);
+log("menu", menu.map((l) => l.text).join(" / ").slice(0, 300));
+execFileSync("screencapture", ["-x", file("claude-model-menu")]);
+execFileSync("cliclick", ["kp:esc"]);
 
 console.log(`${n} screenshots in ${OUT}`);
 process.exit(0);
