@@ -1,0 +1,146 @@
+// DeepSeek Harness (dsh web) with HaryAI, one marked screenshot per step of
+// /docs/deepseek-harness (out/dsh/<lang>/NN-name.png): HaryAI added as a
+// custom model API (Settings → Models), its models fetched and saved, picked
+// under the message box; then the HaryAI plugin (installed by the workflow
+// before dsh starts) answering one request through the key the provider
+// saved. Harness follows the browser's language.
+//
+//   HARYAI_KEY=… node scripts/dsh.mjs <url printed by dsh web> <en|zh>
+//
+// Fetching the models is free; the one message asks the plugin for the
+// model list (a fraction of a cent on deepseek-flash), nothing is generated.
+import { mkdirSync, writeFileSync } from "node:fs";
+import { chromium } from "playwright-core";
+import { around, shot, VIEW } from "./mark.mjs";
+
+const [URL, lang = "en"] = process.argv.slice(2);
+const KEY = process.env.HARYAI_KEY;
+if (!URL || !KEY) throw new Error("usage: HARYAI_KEY=… node scripts/dsh.mjs <url> en|zh");
+// The address the guide gives (haryai lib/gateway-public.ts + /v1).
+const GATEWAY = "https://api.haryai.com/v1";
+const OUT = `out/dsh/${lang}`;
+mkdirSync(OUT, { recursive: true });
+// Harness's own labels in each language.
+const UI = lang === "zh"
+  ? { cont: /^继续$/, more: /^更多$/, settings: /^设置$/, models: /^模型$/, addProvider: /添加模型提供商/, custom: /自定义模型 API/, id: "Provider ID", name: "显示名称", address: "API 地址", key: "API 密钥", fetch: /获取可用模型/, update: /更新列表/, create: /创建提供商/, plugins: /^插件$/, addPlugin: /^添加插件$/, send: /发送消息/, ask: "调用 haryai_models，只回答它返回了几个模型。" }
+  : { cont: /^Continue$/, more: /^More$/, settings: /^Settings$/, models: /^Models$/, addProvider: /Add model provider/i, custom: /Custom model API/i, id: "Provider ID", name: /Display name/i, address: /API (address|URL)|Base URL/i, key: /API key/i, fetch: /Fetch available models/i, update: /Update list/i, create: /Create provider/i, plugins: /^Plugins$/, addPlugin: /^Add plugin$/i, send: /Send message/i, ask: "Call haryai_models and reply only with how many models it returned." };
+
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome" });
+const context = await browser.newContext({ viewport: { width: VIEW.width, height: VIEW.height }, deviceScaleFactor: 2, locale: lang === "zh" ? "zh-CN" : "en-US" });
+const page = await context.newPage();
+page.setDefaultTimeout(20000);
+let n = 0;
+const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
+const wait = (ms = 1000) => page.waitForTimeout(ms);
+// What's on screen, for when a label moved (written next to the shots).
+const dump = async (name) => {
+  const items = await page.evaluate(() => [...document.querySelectorAll("button, a, [role=button], [role=tab], [role=menuitem], [role=option], [role=checkbox], input, select, textarea, label, [role=dialog] h2, [role=dialog] h3")]
+    .filter((e) => e.offsetParent !== null)
+    .map((e) => `${e.tagName.toLowerCase()} ${e.getAttribute("role") ?? ""} ${e.getAttribute("type") ?? ""} | ${(e.innerText || e.getAttribute("aria-label") || e.getAttribute("placeholder") || e.value || "").trim().slice(0, 80)}`));
+  writeFileSync(`${OUT}/${name}.txt`, `${page.url()}\n${items.join("\n")}\n`);
+};
+const button = (re) => page.getByRole("button", { name: re }).or(page.getByRole("tab", { name: re })).or(page.getByRole("menuitem", { name: re }));
+const field = (label) => page.getByLabel(label).or(page.getByPlaceholder(label)).first();
+const masked = `${KEY.slice(0, 3)}${"•".repeat(24)}`;
+
+try {
+  await page.goto(URL);
+  await wait(3000);
+  await button(UI.cont).first().click().catch(() => {});
+  await wait(800);
+
+  // Settings → Models → Add model provider.
+  await button(UI.more).last().click();
+  await wait(800);
+  await button(UI.settings).first().click();
+  await wait(1200);
+  await button(UI.models).first().click();
+  await wait(1500);
+  const dialog = page.getByRole("dialog").last();
+  const add = button(UI.addProvider).first();
+  await shot(page, file("models"), [button(UI.models).first(), add]);
+  await add.click();
+  await wait(1200);
+
+  // Custom model API: id, name, address, key (protocol stays OpenAI Chat Completions).
+  await button(UI.custom).first().click();
+  await wait(1000);
+  const id = field(UI.id), name = field(UI.name), address = field(UI.address), key = field(UI.key);
+  await id.fill("haryai");
+  await name.fill("HaryAI");
+  await address.fill(GATEWAY);
+  await key.fill(KEY);
+  await wait(600);
+  await dump("form");
+  const protocol = page.locator("select").filter({ hasText: "OpenAI Chat Completions" }).first();
+  await address.scrollIntoViewIfNeeded();
+  const keyType = await key.getAttribute("type");
+  if (keyType !== "password") await key.evaluate((el, v) => { el.value = v; }, masked);
+  await shot(page, file("fill"), [await around(id, address), protocol, key]);
+  if (keyType !== "password") await key.fill(KEY);
+
+  // Fetch the models, tick them all, update the list.
+  const fetchModels = button(UI.fetch).first();
+  await fetchModels.scrollIntoViewIfNeeded();
+  await fetchModels.click();
+  await wait(4000);
+  await dump("fetched");
+  const picker = page.getByRole("dialog").last();
+  for (const box of await picker.getByRole("checkbox").all()) if (!(await box.isChecked().catch(() => true))) await box.click().catch(() => {});
+  await wait(800);
+  const update = button(UI.update).first();
+  await shot(page, file("fetch"), [update], { crop: picker });
+  await update.click();
+  await wait(1500);
+
+  // Create.
+  const create = button(UI.create).first();
+  await create.scrollIntoViewIfNeeded();
+  if (keyType !== "password") await key.evaluate((el, v) => { el.value = v; }, masked);
+  await shot(page, file("create"), [create]);
+  await create.click();
+  await wait(3000);
+  await dump("created");
+  await page.keyboard.press("Escape");
+  await wait(1200);
+
+  // The model menu under the message box: HaryAI's models.
+  const modelButton = page.locator("button").filter({ hasText: /deepseek|MiniMax|选择模型|Select model/ }).last();
+  await modelButton.click();
+  await wait(1500);
+  await dump("menu");
+  const ours = page.getByRole("menuitem").or(page.getByRole("option")).filter({ hasText: "deepseek-v4-pro" }).first();
+  await shot(page, file("pick"), [ours]);
+  await ours.click();
+  await wait(1000);
+
+  // Plugins → Add plugin (shot only: the workflow installed it).
+  await button(UI.plugins).first().click();
+  await wait(2000);
+  const addPlugin = button(UI.addPlugin).first();
+  await shot(page, file("plugins"), [addPlugin]);
+  await addPlugin.click();
+  await wait(2000);
+  await dump("add-plugin");
+  await shot(page, file("add-plugin"), []);
+  await page.keyboard.press("Escape");
+  await wait(1000);
+
+  // One message: the plugin answers with the key the provider saved.
+  await page.goto(URL);
+  await wait(3000);
+  await button(UI.cont).first().click().catch(() => {});
+  const box = page.locator("textarea, [contenteditable=true]").first();
+  await box.click();
+  await page.keyboard.type(UI.ask);
+  await button(UI.send).first().click();
+  await page.waitForTimeout(45000);
+  await dump("answer");
+  await shot(page, file("answer"), []);
+} catch (e) {
+  await dump("failed").catch(() => {});
+  await page.screenshot({ path: `${OUT}/failed.png` }).catch(() => {});
+  throw e;
+} finally {
+  await browser.close();
+}

@@ -1,0 +1,48 @@
+name: dsh
+# Marked screenshots of DeepSeek Harness with HaryAI (scripts/dsh.mjs),
+# English and Chinese, each on a fresh `dsh web`: HaryAI as a custom model
+# API, then the HaryAI plugin. The plugin is installed before dsh starts,
+# from npm, or from plugin_b64 (an unpublished `npm pack` tarball, base64).
+# dsh runs without HARYAI_API_KEY in its environment, so the plugin's one
+# answer proves it reads the key the provider form saved. Cost: one short
+# message on deepseek-flash; the model list is free. Artifacts:
+# out/dsh/<lang>/*.png.
+on:
+  workflow_dispatch:
+    inputs:
+      plugin_b64:
+        description: "an unpublished plugin tarball (npm pack), base64"
+        required: false
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { lang: [en, zh] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm i -g pnpm @deepseek-ai/dsh && dsh --version && npm i playwright-core@1
+      - run: sudo apt-get install -y -q fonts-noto-cjk >/dev/null
+      - name: Plugin
+        env: { PLUGIN_B64: "${{ inputs.plugin_b64 }}" }
+        run: |
+          if [ -n "$PLUGIN_B64" ]; then echo "$PLUGIN_B64" | base64 -d > /tmp/plugin.tgz; SPEC=/tmp/plugin.tgz; else SPEC=dsh-haryai; fi
+          dsh plugin --profile web add "$SPEC"
+      - name: Shots
+        env: { HARYAI_KEY: "${{ secrets.HARYAI_KEY }}" }
+        run: |
+          mkdir -p out
+          (env -u HARYAI_KEY dsh web --no-open > out/web-${{ matrix.lang }}.log 2>&1 &)
+          for i in $(seq 1 60); do grep -qoE 'http://127[^ ]+' out/web-${{ matrix.lang }}.log && break; sleep 2; done
+          URL=$(grep -oE 'http://127\.0\.0\.1[^ ]*' out/web-${{ matrix.lang }}.log | head -1)
+          node scripts/dsh.mjs "$URL" ${{ matrix.lang }}
+      - if: always()
+        run: |
+          # Names only: which credentials the provider form saved.
+          grep -oE '^[A-Za-z0-9_]+:' ~/.dsh/.credentials.yaml > out/credential-names-${{ matrix.lang }}.txt 2>&1 || true
+          cp ~/.dsh/profiles/web/cordis.patch.yml out/patch-${{ matrix.lang }}.yml 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "dsh-${{ matrix.lang }}", path: out }
