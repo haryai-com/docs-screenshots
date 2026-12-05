@@ -1,0 +1,39 @@
+name: dsh-probe
+# DeepSeek Harness on a fresh Linux runner: HaryAI as a custom model
+# provider, one short headless task on deepseek-flash (a fraction of a cent),
+# and dsh-video-gen added with its OpenAI mode pointed at HaryAI (config
+# only; no video is generated). Artifacts: the dumped configs and the task's
+# output, to find the ids and fields the marked screenshots will use.
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    env:
+      HARYAI_API_KEY: "${{ secrets.HARYAI_KEY }}"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm i -g @deepseek-ai/dsh && dsh --version
+      - name: Dump default configs
+        run: |
+          mkdir -p out
+          dsh --profile headless --dump-default-config > out/headless-default.yml 2>&1 || true
+          dsh --profile web --dump-default-config > out/web-default.yml 2>&1 || true
+          dsh --help > out/help.txt 2>&1 || true
+          dsh plugin --help > out/plugin-help.txt 2>&1 || true
+      - name: Headless task through HaryAI
+        run: |
+          dsh --profile headless --patch scripts/dsh/haryai.cordis.yml --dump-config > out/headless-patched.yml 2>&1 || true
+          timeout 300 dsh --profile headless --patch scripts/dsh/haryai.cordis.yml --model haryai/deepseek-flash "Reply with the single word OK." > out/task.txt 2>&1 || echo "exit $?" >> out/task.txt
+          cat out/task.txt | tail -40
+      - name: dsh-video-gen
+        run: |
+          dsh plugin --profile web add dsh-video-gen > out/video-gen-add.txt 2>&1 || echo "exit $?" >> out/video-gen-add.txt
+          tail -20 out/video-gen-add.txt
+          dsh --profile web --dump-config > out/web-with-video-gen.yml 2>&1 || true
+          ls -la "${DSH_HOME:-$HOME/.dsh}/profiles/web" > out/web-profile-ls.txt 2>&1 || true
+          cat "${DSH_HOME:-$HOME/.dsh}/profiles/web/cordis.patch.yml" > out/web-patch.yml 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: dsh-probe, path: out }

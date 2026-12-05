@@ -1,0 +1,14 @@
+# HaryAI as a custom model provider in DeepSeek Harness (the same entry the
+# Settings → Models "自定义模型 API" form writes), and the default model for
+# new sessions. Applied with `dsh --patch`.
+- id: llm-pi-ai
+  config:
+    providers:
+      haryai:
+        apiKeyEnv: HARYAI_API_KEY
+        api: openai-completions
+        baseURL: https://api.haryai.com/v1
+        models:
+          - id: deepseek-flash
+          - id: deepseek-v4-pro
+          - id: MiniMax-M4
