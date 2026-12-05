@@ -162,7 +162,8 @@ try {
   const pkg = addDialog.locator("input").first();
   await pkg.fill("dsh-haryai");
   await wait(600);
-  await shot(page, file("add-plugin"), [pkg, addDialog.getByRole("button", { name: UI.install }).last()], { crop: addDialog });
+  // One box from the name to Install: two arrows would start at one spot.
+  await shot(page, file("add-plugin"), [await around(pkg, addDialog.getByRole("button", { name: UI.install }).last())], { crop: addDialog });
   await page.keyboard.press("Escape");
   await wait(1000);
 

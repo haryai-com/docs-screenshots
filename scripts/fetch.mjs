@@ -22,6 +22,7 @@ const DIRS = {
   beeftv: "beeftv",
   comfyui: "comfyui",
   newapi: "newapi",
+  dsh: "dsh",
 };
 
 const args = process.argv.slice(2);
