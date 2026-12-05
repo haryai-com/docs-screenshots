@@ -26,6 +26,7 @@ when an app changes, rerun its workflow and fetch the result.
 | `mac-codex` | `scripts/mac/codex.mjs` | `codex-mac/<en\|zh>/` | same, macOS | ~$0.006 |
 | `claude` | `scripts/win/claude.mjs` | `claude/<en\|zh>/` | /docs/setup, Claude Desktop check | ~$0.006 |
 | `mac-claude` | `scripts/mac/claude.mjs` | `claude-mac/<en\|zh>/` | same, macOS | ~$0.006 |
+| `mac-claude` `-f flow=stack` / `direct` | `scripts/mac/ccswitch.mjs` + `claude.mjs` | `ccswitch-mac/<en\|zh>/claude-desktop-*`, `claude-mac/<en\|zh>/claude-{stack,direct}-menu` (copied by hand, cropped to the window: fetch.mjs takes only `claude-mac` from this workflow) | /docs/claude-desktop, its two ways for Claude's models | ~$0.2 (Claude Desktop's first message writes a big cache) |
 | `beeftv` | `scripts/beeftv.mjs` (Windows) | `beeftv/` | /zh/docs/beeftv | free |
 | `comfyui` | `scripts/comfyui.mjs` (Linux, Chrome; the pack in `scripts/comfyui-pack.json`) | `comfyui/<en\|zh>/` | /docs/comfyui | free |
 | `newapi` | `scripts/newapi.mjs` (Linux, Chrome; New API from its official image `calciumion/new-api:latest`, SQLite, root set up by the workflow) | `newapi/<en\|zh>/` | /docs/new-api | free (model list and balance only) |
@@ -70,6 +71,11 @@ group), `TUNNEL_PASS` (the `explore` probe only). The key's original is
   words. Windows: OpenAI's MSIX
   (`persistent.oaistatic.com/codex-app-prod/ChatGPT-x64.msix`), package
   `OpenAI.Codex`, exe from its manifest.
+- CC Switch 4.0.48 shows a ten-step tour after the first import: the scripts
+  press Skip. Claude Desktop takes Claude's own model names on a direct card
+  (no route, its own labels: Opus 5.5…); other models need the route, and
+  Claude's join them through Aggregation (+ under Available, Switch to
+  Aggregation, confirm in the dialog, whose button has the page's words).
 - Claude Desktop refuses to start with a debugging port, so it is read off
   the screen. CC Switch puts it in gateway mode (`Claude-3p`), no sign-in.
   Windows download: only `claude.ai/api/desktop/win32/x64/msix/latest/redirect`
