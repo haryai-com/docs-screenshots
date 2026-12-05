@@ -34,6 +34,17 @@ jobs:
           dsh --profile web --dump-config > out/web-with-video-gen.yml 2>&1 || true
           ls -la "${DSH_HOME:-$HOME/.dsh}/profiles/web" > out/web-profile-ls.txt 2>&1 || true
           cat "${DSH_HOME:-$HOME/.dsh}/profiles/web/cordis.patch.yml" > out/web-patch.yml 2>&1 || true
+      - name: Web UI
+        run: |
+          npm i playwright-core@1
+          sudo apt-get install -y -q fonts-noto-cjk >/dev/null
+          dsh web --help > out/web-help.txt 2>&1 || true
+          (dsh web --patch scripts/dsh/haryai.cordis.yml > out/web.log 2>&1 &)
+          for i in $(seq 1 60); do grep -qoE 'https?://[^ ]+' out/web.log && break; sleep 2; done
+          sleep 5; cat out/web.log | head -30
+          URL=$(grep -oE 'http://(127\.0\.0\.1|localhost)[^ ]*' out/web.log | head -1)
+          echo "URL=$URL"
+          node scripts/dsh/explore.mjs "${URL:-http://127.0.0.1:3080}" zh || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: dsh-probe, path: out }
