@@ -30,6 +30,8 @@ const zh = lang === "zh";
 const FLOW = process.env.FLOW || "route";
 const T = {
   gotIt: zh ? /知道了|Got it/ : "Got it",
+  // The ten-step tour (v4.0.48 on), over the page after the first import.
+  tourSkip: zh ? /^(跳过|Skip)$/ : /^Skip$/,
   settings: zh ? /设置|Settings/ : "Settings",
   switchAfter: zh ? "导入后立即切换" : /switch to this provider after import/i,
   title: zh ? "确认导入供应商" : "Confirm Import Provider",
@@ -56,9 +58,10 @@ const win = () => windowOf("cc-switch");
   await sleep(6000);
 }
 
-// The welcome note.
+// The welcome note, and the tour if it's up already.
 await find(T.gotIt, { wait: 30000 }).then(click).catch(() => {});
 await sleep(1000);
+await skipTour();
 // A bigger window than the default 1000 x 650, so dialogs show whole.
 execFileSync("osascript", ["-e", 'tell application "System Events" to tell process "cc-switch"', "-e", "set position of window 1 to {40, 40}", "-e", "set size of window 1 to {1200, 900}", "-e", "end tell"]);
 await sleep(1500);
@@ -74,6 +77,12 @@ if (zh && (await find("Settings", { wait: 2000 }).then(() => true, () => false))
   await sleep(1500);
   click(await find(/返回|Back/));
   await sleep(1500);
+}
+
+/** The tour, when it's up: skipped. */
+async function skipTour() {
+  const skip = await find(T.tourSkip, { wait: 2500 }).catch(() => null);
+  if (skip) { click(skip); await sleep(1200); }
 }
 
 /** The import dialog for a link: sets "switch after import", imports. */
@@ -103,6 +112,7 @@ async function importLink(link, mark, switchAfter = true) {
   }
   click(importButton);
   await sleep(3000);
+  await skipTour();
 }
 
 /** An app's page, its HaryAI card marked by its status, cut below the card. */
