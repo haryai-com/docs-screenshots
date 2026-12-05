@@ -41,7 +41,7 @@ jobs:
       - if: always()
         run: |
           # Names only: which credentials the provider form saved.
-          grep -oE '^[A-Za-z0-9_]+:' ~/.dsh/.credentials.yaml > out/credential-names-${{ matrix.lang }}.txt 2>&1 || true
+          grep -E '^ *[A-Za-z0-9_]+:' ~/.dsh/.credentials.yaml | grep -viE 'value|secret|token' | sed -E 's/:.*/:/'  > out/credential-names-${{ matrix.lang }}.txt 2>&1 || true
           cp ~/.dsh/profiles/web/cordis.patch.yml out/patch-${{ matrix.lang }}.yml 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()

@@ -19,6 +19,9 @@ if (!URL || !KEY) throw new Error("usage: HARYAI_KEY=… node scripts/dsh.mjs <u
 // The address the guide gives (haryai lib/gateway-public.ts + /v1).
 const GATEWAY = "https://api.haryai.com/v1";
 const OUT = `out/dsh/${lang}`;
+// The chat models on sale (the site's models.json): the only ones a chat
+// provider should list; the key's list also has video and image models.
+const CHAT = (await (await fetch("https://haryai.com/models.json")).json()).models.filter((m) => m.kind === "chat").map((m) => m.id);
 mkdirSync(OUT, { recursive: true });
 // Harness's own labels in each language.
 const UI = lang === "zh"
@@ -97,7 +100,11 @@ try {
   await wait(4000);
   await dump("fetched");
   const picker = page.getByRole("dialog").last();
-  for (const box of await picker.getByRole("checkbox").all()) if (!(await box.isChecked().catch(() => true))) await box.click().catch(() => {});
+  // Tick the chat models only.
+  for (const box of await picker.getByRole("checkbox").all()) {
+    const label = (await box.evaluate((el) => (el.closest("label") ?? el.parentElement)?.innerText ?? "")).trim();
+    if (CHAT.includes(label) !== (await box.isChecked())) await box.click();
+  }
   await wait(800);
   const update = button(UI.update).first();
   await shot(page, file("fetch"), [update], { crop: picker });
@@ -115,8 +122,19 @@ try {
   await page.keyboard.press("Escape");
   await wait(1200);
 
+  // A fresh install has no workspace: the menu offers the folder dsh runs in.
+  const ws = button(UI.workspace).first();
+  if (await ws.isVisible().catch(() => false)) {
+    await ws.click();
+    await wait(1200);
+    await dump("workspace-menu");
+    await page.getByRole("menuitem").or(page.getByRole("option")).first().click();
+    await wait(1500);
+  }
+
   // The model menu under the message box: HaryAI's models.
-  const modelButton = page.locator("button").filter({ hasText: /deepseek|MiniMax|选择模型|Select model/ }).last();
+  await dump("composer");
+  const modelButton = page.locator("button").filter({ hasText: new RegExp(`${CHAT.join("|")}|DeepSeek|MiniMax|选择模型|Select model`) }).last();
   await modelButton.click();
   await wait(1500);
   await dump("menu");
@@ -145,15 +163,7 @@ try {
     if (await b.isVisible().catch(() => false)) { await b.click(); await wait(800); }
   }
   await dump("before-ask");
-  // A fresh install has no workspace: the menu offers the folder dsh runs in.
-  const ws = button(UI.workspace).first();
-  if (await ws.isVisible().catch(() => false)) {
-    await ws.click();
-    await wait(1200);
-    await dump("workspace-menu");
-    await page.getByRole("menuitem").or(page.getByRole("option")).first().click();
-    await wait(1500);
-  }
+
   const box = page.locator("textarea, [contenteditable=true]").first();
   await box.click();
   await page.keyboard.type(UI.ask);
