@@ -22,8 +22,8 @@ const OUT = `out/dsh/${lang}`;
 mkdirSync(OUT, { recursive: true });
 // Harness's own labels in each language.
 const UI = lang === "zh"
-  ? { cont: /^继续$/, more: /^更多$/, settings: /^设置$/, models: /^模型$/, addProvider: /添加模型提供商/, custom: /自定义模型 API/, id: "Provider ID", name: "显示名称", address: "API 地址", key: "API 密钥", fetch: /获取可用模型/, update: /更新列表/, create: /创建提供商/, plugins: /^插件$/, addPlugin: /^添加插件$/, send: /发送消息/, ask: "调用 haryai_models，只回答它返回了几个模型。" }
-  : { cont: /^Continue$/, more: /^More$/, settings: /^Settings$/, models: /^Models$/, addProvider: /Add model provider/i, custom: /Custom model API/i, id: "Provider ID", name: /Display name/i, address: /API (address|URL)|Base URL/i, key: /API key/i, fetch: /Fetch available models/i, update: /Update list/i, create: /Create provider/i, plugins: /^Plugins$/, addPlugin: /^Add plugin$/i, send: /Send message/i, ask: "Call haryai_models and reply only with how many models it returned." };
+  ? { close: /^关闭$/, cont: /^继续$/, more: /^更多$/, settings: /^设置$/, models: /^模型$/, addProvider: /添加模型提供商/, custom: /自定义模型 API/, id: "Provider ID", name: "显示名称", address: "API 地址", key: "API 密钥", fetch: /获取可用模型/, update: /更新列表/, create: /创建提供商/, plugins: /^插件$/, addPlugin: /^添加插件$/, send: /发送消息/, ask: "调用 haryai_models，只回答它返回了几个模型。" }
+  : { close: /^Close$/, cont: /^Continue$/, more: /^More$/, settings: /^Settings$/, models: /^Models$/, addProvider: /Add model provider/i, custom: /Custom model API/i, id: "Provider ID", name: /Display name/i, address: /API (address|URL)|Base URL/i, key: /API key/i, fetch: /Fetch available models/i, update: /Update list/i, create: /Create provider/i, plugins: /^Plugins$/, addPlugin: /^Add plugin$/i, send: /Send message/i, ask: "Call haryai_models and reply only with how many models it returned." };
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome" });
 const context = await browser.newContext({ viewport: { width: VIEW.width, height: VIEW.height }, deviceScaleFactor: 2, locale: lang === "zh" ? "zh-CN" : "en-US" });
@@ -46,8 +46,12 @@ const masked = `${KEY.slice(0, 3)}${"•".repeat(24)}`;
 try {
   await page.goto(URL);
   await wait(3000);
-  await button(UI.cont).first().click().catch(() => {});
-  await wait(800);
+  // A fresh install greets with "sign in or add an API key" (and the
+  // preview notice once): closed, as a buyer adding HaryAI would.
+  for (const re of [UI.cont, UI.close, UI.cont]) {
+    const b = page.getByRole("dialog").getByRole("button", { name: re }).first();
+    if (await b.isVisible().catch(() => false)) { await b.click(); await wait(800); }
+  }
 
   // Settings → Models → Add model provider.
   await button(UI.more).last().click();
@@ -129,7 +133,11 @@ try {
   // One message: the plugin answers with the key the provider saved.
   await page.goto(URL);
   await wait(3000);
-  await button(UI.cont).first().click().catch(() => {});
+  for (const re of [UI.cont, UI.close]) {
+    const b = page.getByRole("dialog").getByRole("button", { name: re }).first();
+    if (await b.isVisible().catch(() => false)) { await b.click(); await wait(800); }
+  }
+  await dump("before-ask");
   const box = page.locator("textarea, [contenteditable=true]").first();
   await box.click();
   await page.keyboard.type(UI.ask);
