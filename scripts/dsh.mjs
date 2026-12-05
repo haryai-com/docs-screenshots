@@ -55,7 +55,7 @@ try {
 
   // Settings → Models → Add model provider.
   // Two "More" buttons: settings sit under the sidebar's bottom one.
-  const mores = await button(UI.more).all();
+  const mores = await page.getByText(UI.more).all();
   const ys = await Promise.all(mores.map(async (m) => (await m.boundingBox())?.y ?? -1));
   await mores[ys.indexOf(Math.max(...ys))].click();
   await wait(800);
