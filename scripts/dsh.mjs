@@ -21,7 +21,10 @@ const GATEWAY = "https://api.haryai.com/v1";
 const OUT = `out/dsh/${lang}`;
 // The chat models on sale (the site's models.json): the only ones a chat
 // provider should list; the key's list also has video and image models.
-const CHAT = (await (await fetch("https://haryai.com/models.json")).json()).models.filter((m) => m.kind === "chat").map((m) => m.id);
+const CHAT_MODELS = (await (await fetch("https://haryai.com/models.json")).json()).models.filter((m) => m.kind === "chat");
+const CHAT = CHAT_MODELS.map((m) => m.id);
+// The one message runs on the cheapest: deepseek-flash, by the name the menu shows.
+const PICK = CHAT_MODELS.find((m) => m.id === "deepseek-flash").name;
 mkdirSync(OUT, { recursive: true });
 // Harness's own labels in each language.
 const UI = lang === "zh"
@@ -138,8 +141,9 @@ try {
   await modelButton.click();
   await wait(1500);
   await dump("menu");
-  const ours = page.getByRole("menuitem").or(page.getByRole("option")).filter({ hasText: "deepseek-v4-pro" }).first();
-  await shot(page, file("pick"), [ours]);
+  const items = page.getByRole("menuitemradio");
+  const ours = items.filter({ hasText: PICK }).first();
+  await shot(page, file("pick"), [await around(items.first(), items.last())]);
   await ours.click();
   await wait(1000);
 
