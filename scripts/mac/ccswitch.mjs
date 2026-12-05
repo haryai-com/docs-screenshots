@@ -44,8 +44,9 @@ const T = {
   routed: zh ? "路由中" : "Routing",
   // The tab's icon reads as a character or two stuck to its name.
   stackTab: zh ? /聚合$/ : /Aggregation$/,
-  stackOn: zh ? "切换到聚合模式" : "Switch to Aggregation",
-  stackConfirmTitle: zh ? /切换到「聚合」/ : /to\s*"?Aggregation"?\?/,
+  // The whole line: the default provider's heading starts with the same words.
+  stackOn: zh ? /^切换到聚合模式$/ : /^Switch to Aggregation$/,
+  stackConfirmTitle: zh ? /从「路由」切换到/ : /from\s*["“]?Routing["”]?\s*to/,
   available: zh ? /^可添加/ : /^Available/,
   addedOne: zh ? /已添加\s*·?\s*1/ : /Added\s*·?\s*1/,
 };
