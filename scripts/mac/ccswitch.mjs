@@ -48,6 +48,7 @@ const T = {
   stackOn: zh ? /^切换到聚合模式$/ : /^Switch to Aggregation$/,
   stackConfirmTitle: zh ? /从「路由」切换到/ : /from\s*["“]?Routing["”]?\s*to/,
   available: zh ? /^可添加/ : /^Available/,
+  cancel: zh ? /^取消$/ : /^Cancel$/,
   // The dot between reads as · or •.
   addedOne: zh ? /已添加\W*1/ : /Added\W*1/,
 };
@@ -212,7 +213,10 @@ if (FLOW === "stack") {
   click(on);
   await sleep(1500);
   const title = await find(T.stackConfirmTitle, { wait: 8000 });
-  const confirm = button(await find(T.stackOn, { last: true }));
+  // The dialog's own button, right of its Cancel (the page's button under
+  // the dialog has the same words).
+  const cancel = await find(T.cancel, { within: { x: title.x, y: title.y, width: 700, height: 500 } });
+  const confirm = button(await find(T.stackOn, { within: { x: cancel.x + cancel.width, y: cancel.y - 20, width: 400, height: cancel.height + 40 } }));
   shot(file("stack-switch"), [confirm], grow(panel(leftOf(title)), 3));
   click(confirm);
   await sleep(3000);
