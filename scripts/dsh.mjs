@@ -7,8 +7,9 @@
 //
 //   HARYAI_KEY=… node scripts/dsh.mjs <url printed by dsh web> <en|zh>
 //
-// Fetching the models is free; the one message asks the plugin for the
-// model list (a fraction of a cent on deepseek-flash), nothing is generated.
+// Fetching the models is free; the one message asks which models make
+// videos, which the plugin answers from the model list (a fraction of a cent
+// on deepseek-flash); nothing is generated.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { around, shot, VIEW } from "./mark.mjs";
@@ -28,8 +29,8 @@ const PICK = CHAT_MODELS.find((m) => m.id === "deepseek-flash").name;
 mkdirSync(OUT, { recursive: true });
 // Harness's own labels in each language.
 const UI = lang === "zh"
-  ? { close: /^关闭$/, open: /^打开$/, workspace: /选择工作区/, cont: /^继续$/, more: /^更多$/, settings: /^设置$/, models: /^模型$/, addProvider: /添加模型提供商/, custom: /自定义模型 API/, id: "Provider ID", name: "显示名称", address: "API 地址", key: "API 密钥", fetch: /获取可用模型/, update: /更新列表/, create: /创建提供商/, plugins: /^插件$/, addPlugin: /^添加插件$/, send: /发送消息/, ask: "调用 haryai_models，只回答它返回了几个模型。" }
-  : { close: /^Close$/, open: /^Open$/, workspace: /Select workspace|Choose workspace/i, cont: /^Continue$/, more: /^More$/, settings: /^Settings$/, models: /^Models$/, addProvider: /Add model provider/i, custom: /Custom model API/i, id: "Provider ID", name: "Display name", address: "Base URL", key: "API key", fetch: /Fetch available models/i, update: /Update list/i, create: /Create provider/i, plugins: /^Plugins$/, addPlugin: /^Add plugin$/i, send: /Send message/i, ask: "Call haryai_models and reply only with how many models it returned." };
+  ? { close: /^关闭$/, open: /^打开$/, workspace: /选择工作区/, cont: /^继续$/, more: /^更多$/, settings: /^设置$/, models: /^模型$/, addProvider: /添加模型提供商/, custom: /自定义模型 API/, id: "Provider ID", name: "显示名称", address: "API 地址", key: "API 密钥", fetch: /获取可用模型/, update: /更新列表/, create: /创建提供商/, plugins: /^插件$/, addPlugin: /^添加插件$/, send: /发送消息/, install: /^安装$/, ask: "HaryAI 有哪些能生成视频的模型？" }
+  : { close: /^Close$/, open: /^Open$/, workspace: /Select workspace|Choose workspace/i, cont: /^Continue$/, more: /^More$/, settings: /^Settings$/, models: /^Models$/, addProvider: /Add model provider/i, custom: /Custom model API/i, id: "Provider ID", name: "Display name", address: "Base URL", key: "API key", fetch: /Fetch available models/i, update: /Update list/i, create: /Create provider/i, plugins: /^Plugins$/, addPlugin: /^Add plugin$/i, send: /Send message/i, install: /^Install$/, ask: "Which HaryAI models can make videos?" };
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome" });
 const context = await browser.newContext({ viewport: { width: VIEW.width, height: VIEW.height }, deviceScaleFactor: 2, locale: lang === "zh" ? "zh-CN" : "en-US" });
@@ -155,7 +156,13 @@ try {
   await addPlugin.click();
   await wait(2000);
   await dump("add-plugin");
-  await shot(page, file("add-plugin"), []);
+  // The package name typed, Install marked (not clicked: the workflow
+  // installed it already).
+  const addDialog = page.getByRole("dialog").last();
+  const pkg = addDialog.locator("input").first();
+  await pkg.fill("dsh-haryai");
+  await wait(600);
+  await shot(page, file("add-plugin"), [pkg, addDialog.getByRole("button", { name: UI.install }).last()], { crop: addDialog });
   await page.keyboard.press("Escape");
   await wait(1000);
 
