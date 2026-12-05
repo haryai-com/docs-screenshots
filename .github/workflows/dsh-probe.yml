@@ -4,7 +4,12 @@ name: dsh-probe
 # and dsh-video-gen added with its OpenAI mode pointed at HaryAI (config
 # only; no video is generated). Artifacts: the dumped configs and the task's
 # output, to find the ids and fields the marked screenshots will use.
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      plugin_b64:
+        description: "an unpublished plugin tarball (npm pack), base64; installed into the web profile"
+        required: false
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -34,6 +39,14 @@ jobs:
           dsh --profile web --dump-config > out/web-with-video-gen.yml 2>&1 || true
           ls -la "${DSH_HOME:-$HOME/.dsh}/profiles/web" > out/web-profile-ls.txt 2>&1 || true
           cat "${DSH_HOME:-$HOME/.dsh}/profiles/web/cordis.patch.yml" > out/web-patch.yml 2>&1 || true
+      - name: Unpublished plugin
+        if: inputs.plugin_b64 != ''
+        env: { PLUGIN_B64: "${{ inputs.plugin_b64 }}" }
+        run: |
+          echo "$PLUGIN_B64" | base64 -d > /tmp/plugin.tgz
+          dsh plugin --profile web add /tmp/plugin.tgz > out/plugin-add.txt 2>&1 || echo "exit $?" >> out/plugin-add.txt
+          tail -20 out/plugin-add.txt
+          dsh --profile web --dump-config > out/web-with-plugin.yml 2>&1 || true
       - name: Web UI
         run: |
           npm i playwright-core@1
