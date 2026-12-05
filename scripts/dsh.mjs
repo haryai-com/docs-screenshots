@@ -74,7 +74,7 @@ try {
   await wait(1000);
   // The new provider's card (a fresh install also shows DeepSeek's open,
   // with its own key and URL fields).
-  const card = page.locator("div").filter({ has: page.getByRole("tab", { name: UI.custom }) }).filter({ has: page.getByLabel(UI.id, { exact: true }) }).last();
+  const card = page.getByLabel(UI.id, { exact: true }).first().locator("xpath=ancestor::div[.//select and .//input[@type='password']][1]");
   const inCard = (label) => card.getByLabel(label, { exact: true }).first();
   const id = inCard(UI.id), name = inCard(UI.name), address = inCard(UI.address), key = inCard(UI.key);
   await id.fill("haryai");
