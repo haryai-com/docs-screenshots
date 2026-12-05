@@ -48,7 +48,8 @@ const T = {
   stackOn: zh ? /^切换到聚合模式$/ : /^Switch to Aggregation$/,
   stackConfirmTitle: zh ? /从「路由」切换到/ : /from\s*["“]?Routing["”]?\s*to/,
   available: zh ? /^可添加/ : /^Available/,
-  addedOne: zh ? /已添加\s*·?\s*1/ : /Added\s*·?\s*1/,
+  // The dot between reads as · or •.
+  addedOne: zh ? /已添加\W*1/ : /Added\W*1/,
 };
 let n = 0;
 const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
