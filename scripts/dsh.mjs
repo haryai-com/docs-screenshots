@@ -23,7 +23,7 @@ mkdirSync(OUT, { recursive: true });
 // Harness's own labels in each language.
 const UI = lang === "zh"
   ? { close: /^关闭$/, workspace: /选择工作区/, cont: /^继续$/, more: /^更多$/, settings: /^设置$/, models: /^模型$/, addProvider: /添加模型提供商/, custom: /自定义模型 API/, id: "Provider ID", name: "显示名称", address: "API 地址", key: "API 密钥", fetch: /获取可用模型/, update: /更新列表/, create: /创建提供商/, plugins: /^插件$/, addPlugin: /^添加插件$/, send: /发送消息/, ask: "调用 haryai_models，只回答它返回了几个模型。" }
-  : { close: /^Close$/, workspace: /Select workspace|Choose workspace/i, cont: /^Continue$/, more: /^More$/, settings: /^Settings$/, models: /^Models$/, addProvider: /Add model provider/i, custom: /Custom model API/i, id: "Provider ID", name: /Display name/i, address: /API (address|URL)|Base URL/i, key: /API key/i, fetch: /Fetch available models/i, update: /Update list/i, create: /Create provider/i, plugins: /^Plugins$/, addPlugin: /^Add plugin$/i, send: /Send message/i, ask: "Call haryai_models and reply only with how many models it returned." };
+  : { close: /^Close$/, workspace: /Select workspace|Choose workspace/i, cont: /^Continue$/, more: /^More$/, settings: /^Settings$/, models: /^Models$/, addProvider: /Add model provider/i, custom: /Custom model API/i, id: "Provider ID", name: "Display name", address: "Base URL", key: "API key", fetch: /Fetch available models/i, update: /Update list/i, create: /Create provider/i, plugins: /^Plugins$/, addPlugin: /^Add plugin$/i, send: /Send message/i, ask: "Call haryai_models and reply only with how many models it returned." };
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome" });
 const context = await browser.newContext({ viewport: { width: VIEW.width, height: VIEW.height }, deviceScaleFactor: 2, locale: lang === "zh" ? "zh-CN" : "en-US" });
@@ -72,14 +72,18 @@ try {
   // Custom model API: id, name, address, key (protocol stays OpenAI Chat Completions).
   await button(UI.custom).first().click();
   await wait(1000);
-  const id = field(UI.id), name = field(UI.name), address = field(UI.address), key = field(UI.key);
+  // The new provider's card (a fresh install also shows DeepSeek's open,
+  // with its own key and URL fields).
+  const card = page.locator("div").filter({ has: page.getByRole("tab", { name: UI.custom }) }).filter({ has: page.getByLabel(UI.id, { exact: true }) }).last();
+  const inCard = (label) => card.getByLabel(label, { exact: true }).first();
+  const id = inCard(UI.id), name = inCard(UI.name), address = inCard(UI.address), key = inCard(UI.key);
   await id.fill("haryai");
   await name.fill("HaryAI");
   await address.fill(GATEWAY);
   await key.fill(KEY);
   await wait(600);
   await dump("form");
-  const protocol = page.locator("select").filter({ hasText: "OpenAI Chat Completions" }).first();
+  const protocol = card.locator("select").filter({ hasText: "OpenAI Chat Completions" }).first();
   await address.scrollIntoViewIfNeeded();
   const keyType = await key.getAttribute("type");
   if (keyType !== "password") await key.evaluate((el, v) => { el.value = v; }, masked);
@@ -87,7 +91,7 @@ try {
   if (keyType !== "password") await key.fill(KEY);
 
   // Fetch the models, tick them all, update the list.
-  const fetchModels = button(UI.fetch).first();
+  const fetchModels = card.getByRole("button", { name: UI.fetch }).first();
   await fetchModels.scrollIntoViewIfNeeded();
   await fetchModels.click();
   await wait(4000);
@@ -101,7 +105,7 @@ try {
   await wait(1500);
 
   // Create.
-  const create = button(UI.create).first();
+  const create = card.getByRole("button", { name: UI.create }).first();
   await create.scrollIntoViewIfNeeded();
   if (keyType !== "password") await key.evaluate((el, v) => { el.value = v; }, masked);
   await shot(page, file("create"), [create]);
