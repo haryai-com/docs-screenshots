@@ -33,5 +33,5 @@ for (const [name, re, last] of [["more", /^更多$|^More$/, true], ["settings", 
 }
 await page.goto(URL);
 await click(/^继续$|^Continue$/).catch(() => {});
-try { await click(/插件|Plugins/); await record("plugins"); } catch (e) { writeFileSync(`${OUT}/fail-plugins.txt`, String(e)); }
+try { await click(/插件|Plugins/); await record("plugins"); await click(/^HaryAI/); await record("plugin-card"); } catch (e) { writeFileSync(`${OUT}/fail-plugins.txt`, String(e)); }
 await browser.close();

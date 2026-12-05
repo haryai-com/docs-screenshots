@@ -47,6 +47,10 @@ jobs:
           dsh plugin --profile web add /tmp/plugin.tgz > out/plugin-add.txt 2>&1 || echo "exit $?" >> out/plugin-add.txt
           tail -20 out/plugin-add.txt
           dsh --profile web --dump-config > out/web-with-plugin.yml 2>&1 || true
+          dsh plugin --profile headless add /tmp/plugin.tgz > out/plugin-add-headless.txt 2>&1 || echo "exit $?" >> out/plugin-add-headless.txt
+          # Free: the model list only; the task asks for nothing to be generated.
+          timeout 300 dsh --profile headless --patch scripts/dsh/haryai.cordis.yml "Call the haryai_models tool once and print the ids it returns, one per line. Do not generate anything." > out/plugin-task.txt 2>&1 || echo "exit $?" >> out/plugin-task.txt
+          tail -30 out/plugin-task.txt
       - name: Web UI
         run: |
           npm i playwright-core@1
