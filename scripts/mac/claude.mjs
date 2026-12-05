@@ -21,7 +21,7 @@ const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
 // when the workflow pins one.
 const MODEL_RE = process.env.MODEL && process.env.MODEL !== "any"
   ? new RegExp(`^${process.env.MODEL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i")
-  : /^(deepseek-|MiniMax-)/i;
+  : /^(deepseek-|MiniMax-|claude-|Claude |Opus|Sonnet|Haiku|Fable)/i;
 const MESSAGE = zh ? "你好，用一句话回复我" : "Hi, reply in one sentence";
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
@@ -37,7 +37,7 @@ for (let i = 0; i < 45 && !label; i++) {
   const ask = lines.filter((l) => /^(Open|打开|Not now|以后|暂不)$/.test(l.text)).pop();
   if (!label && ask) click(button(ask));
 }
-if (!label) throw new Error("Claude's composer never showed");
+if (!label) { console.log("screen:", read().lines.map((l) => l.text).join(" / ").slice(0, 1500)); execFileSync("screencapture", ["-x", `${OUT}/debug.png`]); throw new Error("Claude's composer never showed"); }
 log("ready", label.text);
 await sleep(2000);
 

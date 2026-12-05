@@ -5,7 +5,12 @@
 //   node scripts/mac/ccswitch.mjs <en|zh>
 //
 // The workflow has just opened the app the way a download is opened, so
-// Gatekeeper asks first. CCSWITCH_LINKS: the three import links.
+// Gatekeeper asks first. CCSWITCH_LINKS: the account page's import links
+// (codex, claude, claude-desktop, and claude-desktop-claude: Claude's own
+// models, a direct card). FLOW: route (the default: Codex, Claude Code, then
+// Claude Desktop through CC Switch's route), direct (Claude Desktop on the
+// Claude card only, switched on import, no route) or stack (the route, then
+// the Claude card added in CC Switch's aggregation, so one menu has both).
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { around, button, click, colourAt, find, grow, leftOf, panel, read, shot, sleep, windowOf } from "./screen.mjs";
@@ -22,6 +27,7 @@ if (process.env.MODEL && process.env.MODEL !== "any" && links["claude-desktop"])
 const OUT = `out/ccswitch-mac/${lang}`;
 mkdirSync(OUT, { recursive: true });
 const zh = lang === "zh";
+const FLOW = process.env.FLOW || "route";
 const T = {
   gotIt: zh ? /知道了|Got it/ : "Got it",
   settings: zh ? /设置|Settings/ : "Settings",
@@ -34,6 +40,8 @@ const T = {
   start: zh ? "开始路由" : "Start routing",
   routeTo: zh ? "路由到" : "Route to",
   routed: zh ? "路由中" : "Routing",
+  stackTab: zh ? /(^|\s)聚合$/ : /(^|\s)Aggregation$/,
+  stackOn: zh ? "切换到聚合模式" : "Switch to Aggregation",
 };
 let n = 0;
 const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
@@ -108,10 +116,31 @@ async function appPage(app, name, status) {
   shot(file(name), [grow(around(title, url, badge), 6)], { x: w.x, y: w.y, width: w.width, height: Math.min(w.height, url.y + url.height + 80 - w.y) });
 }
 
-await importLink(links.codex, "codex-import");
-await appPage("Codex", "codex-in-use", T.inUse);
-await importLink(links.claude);
-await appPage("Claude Code", "claude-code-in-use", T.inUse);
+/** What the screen says now, for a flow still being learned: the whole
+ *  window shot and every line read, in the run's log. */
+function look(name) {
+  const w = win();
+  const { lines } = read();
+  console.log(`--- ${name}:`, lines.filter((l) => l.x >= w.x && l.x < w.x + w.width && l.y >= w.y && l.y < w.y + w.height).map((l) => l.text).join(" / "));
+  shot(file(name), [], w);
+}
+
+if (FLOW === "direct") {
+  // Claude's models only: a direct card, switched on import, no route.
+  await importLink(links["claude-desktop-claude"], "claude-desktop-claude-import", true);
+  click(await find("Claude Desktop", { within: { ...win(), width: 200 } }));
+  await sleep(2000);
+  look("claude-desktop-claude-page");
+  console.log(`${n} screenshots in ${OUT}`);
+  process.exit(0);
+}
+
+if (FLOW === "route") {
+  await importLink(links.codex, "codex-import");
+  await appPage("Codex", "codex-in-use", T.inUse);
+  await importLink(links.claude);
+  await appPage("Claude Code", "claude-code-in-use", T.inUse);
+}
 
 // Claude Desktop only through CC Switch's local route (see scripts/ccswitch.mjs).
 await importLink(links["claude-desktop"], "claude-desktop-import", false);
@@ -139,5 +168,36 @@ shot(file("claude-desktop-route-to"), [dropdown, confirm], grow(panel(leftOf(rou
 click(confirm);
 await sleep(3000);
 await appPage("Claude Desktop", "claude-desktop-routed", T.routed);
+
+if (FLOW === "stack") {
+  // The Claude card beside the routed one, then CC Switch's aggregation. Being
+  // learned: each step is looked at, and a step it can't find stops here
+  // with the screen saved.
+  await importLink(links["claude-desktop-claude"], "claude-desktop-claude-import", false);
+  click(await find("Claude Desktop", { within: { ...win(), width: 200 } }));
+  await sleep(2000);
+  look("stack-before");
+  const tab = await find(T.stackTab, { within: { ...win(), height: 140 } }).catch(() => null);
+  if (!tab) { look("stack-no-tab"); process.exit(1); }
+  click(tab);
+  await sleep(2000);
+  look("stack-tab");
+  const on = await find(T.stackOn, { wait: 5000 }).catch(() => null);
+  if (on) {
+    click(button(on));
+    await sleep(3000);
+    look("stack-on");
+  }
+  // Whatever adds a card to the aggregation sits on or next to the Claude card.
+  const card = await find("HaryAI Claude", { within: win() }).catch(() => null);
+  if (card) {
+    const w = win();
+    const row = read().lines.filter((l) => Math.abs(l.y - card.y) < 60 && l.x >= w.x && l.x < w.x + w.width);
+    console.log("--- claude card row:", row.map((l) => `${l.text}@${Math.round(l.x)},${Math.round(l.y)}`).join(" / "));
+  }
+  // An aggregation toggle on each card, if there is one: try a click on the
+  // Claude card's right end and look again.
+  look("stack-end");
+}
 
 console.log(`${n} screenshots in ${OUT}`);
