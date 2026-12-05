@@ -29,8 +29,8 @@ const PICK = CHAT_MODELS.find((m) => m.id === "deepseek-flash").name;
 mkdirSync(OUT, { recursive: true });
 // Harness's own labels in each language.
 const UI = lang === "zh"
-  ? { close: /^关闭$/, open: /^打开$/, workspace: /选择工作区/, cont: /^继续$/, more: /^更多$/, settings: /^设置$/, models: /^模型$/, addProvider: /添加模型提供商/, custom: /自定义模型 API/, id: "Provider ID", name: "显示名称", address: "API 地址", key: "API 密钥", fetch: /获取可用模型/, update: /更新列表/, create: /创建提供商/, plugins: /^插件$/, addPlugin: /^添加插件$/, send: /发送消息/, install: /^安装$/, ask: "HaryAI 有哪些能生成视频的模型？" }
-  : { close: /^Close$/, open: /^Open$/, workspace: /Select workspace|Choose workspace/i, cont: /^Continue$/, more: /^More$/, settings: /^Settings$/, models: /^Models$/, addProvider: /Add model provider/i, custom: /Custom model API/i, id: "Provider ID", name: "Display name", address: "Base URL", key: "API key", fetch: /Fetch available models/i, update: /Update list/i, create: /Create provider/i, plugins: /^Plugins$/, addPlugin: /^Add plugin$/i, send: /Send message/i, install: /^Install$/, ask: "Which HaryAI models can make videos?" };
+  ? { close: /^关闭$/, open: /^打开$/, workspace: /选择工作区/, cont: /^继续$/, more: /^更多$/, settings: /^设置$/, models: /^模型$/, addProvider: /添加模型提供商/, custom: /自定义模型 API/, id: "Provider ID", name: "显示名称", address: "API 地址", key: "API 密钥", fetch: /获取可用模型/, update: /更新列表/, create: /创建提供商/, plugins: /^插件$/, addPlugin: /^添加插件$/, send: /发送消息/, install: /^安装$/, ask: "HaryAI 有哪些能生成视频的模型？", make: "用 Seedance 2.0 mini 做一个 4 秒 480p 的视频：雨里一只纸船在水面上漂，镜头贴着水面。" }
+  : { close: /^Close$/, open: /^Open$/, workspace: /Select workspace|Choose workspace/i, cont: /^Continue$/, more: /^More$/, settings: /^Settings$/, models: /^Models$/, addProvider: /Add model provider/i, custom: /Custom model API/i, id: "Provider ID", name: "Display name", address: "Base URL", key: "API key", fetch: /Fetch available models/i, update: /Update list/i, create: /Create provider/i, plugins: /^Plugins$/, addPlugin: /^Add plugin$/i, send: /Send message/i, install: /^Install$/, ask: "Which HaryAI models can make videos?", make: "Make a 4 second 480p video with Seedance 2.0 mini: a paper boat drifting on water in the rain, camera low on the water." };
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome" });
 const context = await browser.newContext({ viewport: { width: VIEW.width, height: VIEW.height }, deviceScaleFactor: 2, locale: lang === "zh" ? "zh-CN" : "en-US" });
@@ -183,6 +183,19 @@ try {
   await page.waitForTimeout(45000);
   await dump("answer");
   await shot(page, file("answer"), []);
+
+  // GENERATE=1: one real clip, the cheapest (Seedance 2.0 mini, 4 s, 480p,
+  // about $0.05), for the guide's showcase. Waits for the saved file.
+  if (process.env.GENERATE === "1") {
+    await box.click();
+    await page.keyboard.type(UI.make);
+    await button(UI.send).first().click();
+    const deadline = Date.now() + 8 * 60_000;
+    while (Date.now() < deadline && !/\.mp4/.test(await page.locator("main").innerText().catch(() => ""))) await wait(5000);
+    await wait(5000);
+    await dump("made");
+    await shot(page, file("made"), []);
+  }
 } catch (e) {
   await dump("failed").catch(() => {});
   await page.screenshot({ path: `${OUT}/failed.png` }).catch(() => {});

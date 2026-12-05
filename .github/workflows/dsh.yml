@@ -13,6 +13,10 @@ on:
       plugin_b64:
         description: "an unpublished plugin tarball (npm pack), base64"
         required: false
+      generate:
+        description: "zh only: make one real clip for the showcase (Seedance 2.0 mini 4 s 480p, about $0.05)"
+        type: boolean
+        default: false
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -31,7 +35,9 @@ jobs:
           if [ -n "$PLUGIN_B64" ]; then echo "$PLUGIN_B64" | base64 -d > /tmp/plugin.tgz; SPEC=/tmp/plugin.tgz; else SPEC=dsh-haryai; fi
           dsh plugin --profile web add "$SPEC"
       - name: Shots
-        env: { HARYAI_KEY: "${{ secrets.HARYAI_KEY }}" }
+        env:
+          HARYAI_KEY: "${{ secrets.HARYAI_KEY }}"
+          GENERATE: "${{ inputs.generate && matrix.lang == 'zh' && '1' || '' }}"
         run: |
           mkdir -p out
           (env -u HARYAI_KEY dsh web --no-open > out/web-${{ matrix.lang }}.log 2>&1 &)
@@ -43,6 +49,8 @@ jobs:
           # Names only: which credentials the provider form saved.
           grep -E '^ *[A-Za-z0-9_]+:' ~/.dsh/.credentials.yaml | grep -viE 'value|secret|token' | sed -E 's/:.*/:/'  > out/credential-names-${{ matrix.lang }}.txt 2>&1 || true
           cp ~/.dsh/profiles/web/cordis.patch.yml out/patch-${{ matrix.lang }}.yml 2>/dev/null || true
+          # The showcase clip, wherever the plugin saved it in the workspace.
+          find "$GITHUB_WORKSPACE" ~ -name '*.mp4' -newer package.json -not -path '*/node_modules/*' -exec cp {} out/ \; 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "dsh-${{ matrix.lang }}", path: out }
