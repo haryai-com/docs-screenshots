@@ -21,15 +21,17 @@ async function record(name) {
     .map((e) => `${e.tagName.toLowerCase()} ${e.getAttribute("role") ?? ""} | ${(e.innerText || e.getAttribute("aria-label") || e.getAttribute("placeholder") || e.getAttribute("title") || "").trim().slice(0, 80)} | ${e.getAttribute("href") ?? ""}`));
   writeFileSync(`${base}.txt`, `${page.url()}\n${items.join("\n")}\n`);
 }
-async function click(re) {
-  const el = page.getByRole("button", { name: re }).or(page.getByRole("link", { name: re })).or(page.getByRole("tab", { name: re })).or(page.getByText(re)).first();
-  await el.click();
+async function click(re, last = false) {
+  const all = page.getByRole("button", { name: re }).or(page.getByRole("link", { name: re })).or(page.getByRole("tab", { name: re })).or(page.getByRole("menuitem", { name: re })).or(page.getByText(re));
+  await (last ? all.last() : all.first()).click();
 }
 await page.goto(URL);
 await record("home");
-for (const [name, re] of [["settings", /设置|Settings/], ["models", /^模型$|^Models$/], ["add-provider", /添加模型提供商|Add model provider/], ["custom", /自定义模型 API|Custom model API/]]) {
-  try { await click(re); await record(name); } catch (e) { writeFileSync(`${OUT}/fail-${name}.txt`, String(e)); await record(`fail-${name}`); break; }
+await click(/^继续$|^Continue$/).catch(() => {});
+for (const [name, re, last] of [["more", /^更多$|^More$/, true], ["settings", /设置|Settings/], ["models", /^模型$|^Models$/], ["add-provider", /添加模型提供商|Add model provider/], ["custom", /自定义模型 API|Custom model API/]]) {
+  try { await click(re, last); await record(name); } catch (e) { writeFileSync(`${OUT}/fail-${name}.txt`, String(e)); await record(`fail-${name}`); break; }
 }
 await page.goto(URL);
+await click(/^继续$|^Continue$/).catch(() => {});
 try { await click(/插件|Plugins/); await record("plugins"); } catch (e) { writeFileSync(`${OUT}/fail-plugins.txt`, String(e)); }
 await browser.close();
