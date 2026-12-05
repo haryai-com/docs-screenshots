@@ -42,8 +42,12 @@ const T = {
   start: zh ? "开始路由" : "Start routing",
   routeTo: zh ? "路由到" : "Route to",
   routed: zh ? "路由中" : "Routing",
-  stackTab: zh ? /(^|\s)聚合$/ : /(^|\s)Aggregation$/,
+  // The tab's icon reads as a character or two stuck to its name.
+  stackTab: zh ? /聚合$/ : /Aggregation$/,
   stackOn: zh ? "切换到聚合模式" : "Switch to Aggregation",
+  stackConfirmTitle: zh ? /切换到「聚合」/ : /to\s*"?Aggregation"?\?/,
+  available: zh ? /^可添加/ : /^Available/,
+  addedOne: zh ? /已添加\s*·?\s*1/ : /Added\s*·?\s*1/,
 };
 let n = 0;
 const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
@@ -180,34 +184,37 @@ await sleep(3000);
 await appPage("Claude Desktop", "claude-desktop-routed", T.routed);
 
 if (FLOW === "stack") {
-  // The Claude card beside the routed one, then CC Switch's aggregation. Being
-  // learned: each step is looked at, and a step it can't find stops here
-  // with the screen saved.
+  // The Claude card beside the routed one, added in CC Switch's aggregation
+  // (v4.0.48): the routed card stays the default, the Claude card's models
+  // join Claude Desktop's menu.
   await importLink(links["claude-desktop-claude"], "claude-desktop-claude-import", false);
   click(await find("Claude Desktop", { within: { ...win(), width: 200 } }));
   await sleep(2000);
-  look("stack-before");
-  const tab = await find(T.stackTab, { within: { ...win(), height: 140 } }).catch(() => null);
-  if (!tab) { look("stack-no-tab"); process.exit(1); }
+  const tab = await find(T.stackTab, { within: { ...win(), height: 140 } });
   click(tab);
   await sleep(2000);
-  look("stack-tab");
-  const on = await find(T.stackOn, { wait: 5000 }).catch(() => null);
-  if (on) {
-    click(button(on));
-    await sleep(3000);
-    look("stack-on");
-  }
-  // Whatever adds a card to the aggregation sits on or next to the Claude card.
-  const card = await find("HaryAI Claude", { within: win() }).catch(() => null);
-  if (card) {
-    const w = win();
-    const row = read().lines.filter((l) => Math.abs(l.y - card.y) < 60 && l.x >= w.x && l.x < w.x + w.width);
-    console.log("--- claude card row:", row.map((l) => `${l.text}@${Math.round(l.x)},${Math.round(l.y)}`).join(" / "));
-  }
-  // An aggregation toggle on each card, if there is one: try a click on the
-  // Claude card's right end and look again.
-  look("stack-end");
+  // The Claude card under Available, its + at the row's right end, left of
+  // the pencil and the menu.
+  const available = await find(T.available);
+  const card = await find(/HaryA[Il]\s*C/, { within: { ...win(), y: available.y } });
+  const w = win();
+  const plus = { x: w.x + w.width - 145, y: card.y + 2, width: 28, height: 28 };
+  shot(file("stack-add"), [tab, plus], { x: w.x, y: w.y, width: w.width, height: Math.min(w.height, card.y + 80 - w.y) });
+  click(plus);
+  await sleep(2000);
+  await find(T.addedOne, { wait: 8000 });
+  look("stack-added");
+  // Switch to aggregation, then its confirmation (the dialog's own button,
+  // the last one with that text).
+  const on = button(await find(T.stackOn));
+  click(on);
+  await sleep(1500);
+  const title = await find(T.stackConfirmTitle, { wait: 8000 });
+  const confirm = button(await find(T.stackOn, { last: true }));
+  shot(file("stack-switch"), [confirm], grow(panel(leftOf(title)), 3));
+  click(confirm);
+  await sleep(3000);
+  look("claude-desktop-stacked");
 }
 
 console.log(`${n} screenshots in ${OUT}`);
