@@ -80,7 +80,41 @@ await sleep(1500);
 const menu = read().lines.filter((l) => l.y < model.y && l.x > w.x + 300);
 log("menu", menu.map((l) => l.text).join(" / ").slice(0, 300));
 execFileSync("screencapture", ["-x", file("claude-model-menu")]);
-execFileSync("cliclick", ["kp:esc"]);
+
+// Aggregation (FLOW stack): pick a Claude model from the menu (its line
+// reads "HaryAI Claude / claude-opus-…") and send again, to show it answers
+// next to the routed ones.
+if (process.env.FLOW === "stack") {
+  const pick = read().lines.filter((l) => /claude-opus-\d/.test(l.text) && /\//.test(l.text)).pop();
+  if (!pick) throw new Error("no Claude model in the menu");
+  click(pick);
+  await sleep(1500);
+  const opus = await find(/claude-opus-\d/, { last: true });
+  const before = read().lines.length;
+  execFileSync("pbcopy", { input: MESSAGE, env: { ...process.env, LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" } });
+  click(opus, 0, -50);
+  await sleep(500);
+  execFileSync("cliclick", ["kd:cmd", "t:v", "ku:cmd"]);
+  await sleep(500);
+  click({ x: opus.x + opus.width + 35, y: opus.y, width: 0, height: opus.height });
+  log("sent to", opus.text);
+  // The second answer: wait until the screen has two copies of the message
+  // and stops changing.
+  let last = "";
+  for (let i = 0; i < 30; i++) {
+    await sleep(3000);
+    const { lines } = read();
+    const now = lines.filter((l) => l.x > w.x + 300).map((l) => l.text).join(" / ");
+    const mine = lines.filter((l) => l.text.includes(MESSAGE.slice(0, 6)) && l.x > w.x + 300);
+    log("opus?", now.slice(0, 200));
+    if (mine.length >= 2 && now === last) break;
+    last = now;
+  }
+  const model = await find(/claude-opus-\d/, { last: true });
+  shot(file("claude-answer-opus"), [model], { x: w.x, y: w.y, width: w.width, height: w.height });
+} else {
+  execFileSync("cliclick", ["kp:esc"]);
+}
 
 console.log(`${n} screenshots in ${OUT}`);
 process.exit(0);
