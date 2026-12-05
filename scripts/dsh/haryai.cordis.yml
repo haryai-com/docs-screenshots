@@ -12,3 +12,7 @@
           - id: deepseek-flash
           - id: deepseek-v4-pro
           - id: MiniMax-M4
+- id: agent-default-model
+  config:
+    provider: haryai
+    model: deepseek-flash
