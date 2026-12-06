@@ -129,8 +129,11 @@ try {
   await openMenu();
   await dump("menu");
   const items = page.getByRole("menuitemradio");
-  const ours = items.filter({ hasText: CHAT_NAMES[0] });
-  await shot(page, file("pick"), [await around(ours.first(), items.filter({ hasText: CHAT_NAMES.at(-1) }).first())]);
+  // The box spans the HaryAI models the menu shows (the plugin may list
+  // fewer than the site sells).
+  const shown = [];
+  for (const name of CHAT_NAMES) if (await items.filter({ hasText: name }).count()) shown.push(name);
+  await shot(page, file("pick"), [await around(items.filter({ hasText: shown[0] }).first(), items.filter({ hasText: shown.at(-1) }).first())]);
   const pickModel = async (name) => { await page.getByRole("menuitemradio").filter({ hasText: name }).first().click(); await wait(1000); };
   await pickModel(PICK);
 
