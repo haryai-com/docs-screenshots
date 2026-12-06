@@ -1,12 +1,13 @@
 name: dsh
-# Marked screenshots of DeepSeek Harness with HaryAI (scripts/dsh.mjs),
-# English and Chinese, each on a fresh `dsh web`: HaryAI as a custom model
-# API, then the HaryAI plugin. The plugin is installed before dsh starts,
-# from npm, or from plugin_b64 (an unpublished `npm pack` tarball, base64).
-# dsh runs without HARYAI_API_KEY in its environment, so the plugin's one
-# answer proves it reads the key the provider form saved. Cost: one short
-# message on deepseek-flash; the model list is free. Artifacts:
-# out/dsh/<lang>/*.png.
+# Marked screenshots of DeepSeek Harness with HaryAI's plugin
+# (scripts/dsh.mjs), English and Chinese, each on a fresh `dsh web`: the
+# plugin added by name, the key pasted on the HaryAI card it brings to
+# Settings → Models, a HaryAI model picked. The plugin is installed before
+# dsh starts, from npm, or from plugin_b64 (an unpublished `npm pack`
+# tarball, base64). dsh runs without HARYAI_API_KEY in its environment, so
+# the card starts keyless as a buyer sees it. Cost: one one-word reply on
+# deepseek-flash per language and one on Claude Haiku in zh; `generate`
+# adds the showcase clip. Artifacts: out/dsh/<lang>/*.png.
 on:
   workflow_dispatch:
     inputs:
