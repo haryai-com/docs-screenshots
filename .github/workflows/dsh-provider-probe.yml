@@ -38,7 +38,9 @@ jobs:
           (env -u HARYAI_API_KEY dsh web --no-open > out/web.log 2>&1 &)
           for i in $(seq 1 60); do grep -qoE 'http://127[^ ]+' out/web.log && break; sleep 2; done
           URL=$(grep -oE 'http://127\.0\.0\.1[^ ]*' out/web.log | head -1)
-          node scripts/dsh/explore.mjs "$URL" zh || true
+          node scripts/dsh/form-probe.mjs "$URL" || true
+          cp ~/.dsh/profiles/web/cordis.patch.yml out/web-user-patch.yml 2>/dev/null || true
+          sed -E 's/(sk-)[A-Za-z0-9_-]+/\1***/g' -i out/web-user-patch.yml 2>/dev/null || true
           grep -iE "error|haryai" out/web.log | head -20
       - uses: actions/upload-artifact@v4
         if: always()
