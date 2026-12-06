@@ -28,8 +28,8 @@ const CLAUDE = CHAT_MODELS.find((m) => m.id === "claude-haiku-5-5")?.name ?? "Cl
 mkdirSync(OUT, { recursive: true });
 // Harness's own labels in each language.
 const UI = lang === "zh"
-  ? { close: /^关闭$/, open: /^打开$/, workspace: /选择工作区/, cont: /^继续$/, more: /^更多$/, settings: /^设置$/, models: /^模型/, addProvider: /添加模型提供商/, custom: /自定义模型 API/, id: "Provider ID", name: "显示名称", address: "API 地址", key: "API 密钥", fetch: /获取可用模型/, update: /更新列表/, create: /创建提供商/, plugins: /^插件$/, addPlugin: /^添加插件$/, send: /发送消息/, install: /^安装$/, edit: /^编辑$/, save: /^保存$/, ok: "只回复一个词：OK", make: "用 Seedance 2.0 mini 做一个 4 秒 480p 的视频：雨里一只纸船在水面上漂，镜头贴着水面。" }
-  : { close: /^Close$/, open: /^Open$/, workspace: /Select workspace|Choose workspace/i, cont: /^Continue$/, more: /^More$/, settings: /^Settings$/, models: /^Models?\b/, addProvider: /Add model provider/i, custom: /Custom model API/i, id: "Provider ID", name: "Display name", address: "Base URL", key: "API key", fetch: /Fetch available models/i, update: /Update list/i, create: /Create provider/i, plugins: /^Plugins$/, addPlugin: /^Add plugin$/i, send: /Send message/i, install: /^Install$/, edit: /^Edit$/, save: /^(Save|Apply)$/, ok: "Reply with the single word OK.", make: "Make a 4 second 480p video with Seedance 2.0 mini: a paper boat drifting on water in the rain, camera low on the water." };
+  ? { close: /^关闭$/, open: /^打开$/, workspace: /选择工作区/, cont: /^继续$/, more: /^更多$/, settings: /^设置$/, models: /^模型/, addProvider: /添加模型提供商/, custom: /自定义模型 API/, id: "Provider ID", name: "显示名称", address: "API 地址", key: "API 密钥", fetch: /获取可用模型/, update: /更新列表/, create: /创建提供商/, plugins: /^插件$/, addPlugin: /^添加插件$/, send: /发送消息/, install: /^安装$/, enableNow: /^立即启用$/, edit: /^编辑$/, save: /^保存$/, ok: "只回复一个词：OK", make: "用 Seedance 2.0 mini 做一个 4 秒 480p 的视频：雨里一只纸船在水面上漂，镜头贴着水面。" }
+  : { close: /^Close$/, open: /^Open$/, workspace: /Select workspace|Choose workspace/i, cont: /^Continue$/, more: /^More$/, settings: /^Settings$/, models: /^Models?\b/, addProvider: /Add model provider/i, custom: /Custom model API/i, id: "Provider ID", name: "Display name", address: "Base URL", key: "API key", fetch: /Fetch available models/i, update: /Update list/i, create: /Create provider/i, plugins: /^Plugins$/, addPlugin: /^Add plugin$/i, send: /Send message/i, install: /^Install$/, enableNow: /^Enable now$/, edit: /^Edit$/, save: /^(Save|Apply)$/, ok: "Reply with the single word OK.", make: "Make a 4 second 480p video with Seedance 2.0 mini: a paper boat drifting on water in the rain, camera low on the water." };
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome" });
 const context = await browser.newContext({ viewport: { width: VIEW.width, height: VIEW.height }, deviceScaleFactor: 2, locale: lang === "zh" ? "zh-CN" : "en-US" });
@@ -86,7 +86,12 @@ try {
     }
     await wait(3000);
     await dump("installed");
-    await page.screenshot({ path: `${OUT}/installed.png` });
+    // Installed from the dialog, a plugin starts switched off: Enable now.
+    const enable = page.getByRole("dialog").last().getByRole("button", { name: UI.enableNow }).first();
+    await shot(page, file("enable"), [enable]);
+    await enable.click();
+    await wait(5000);
+    await dump("enabled");
   } else {
     await page.keyboard.press("Escape");
     await wait(1000);
