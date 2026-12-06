@@ -180,13 +180,23 @@ if (FLOW === "stack") {
       if (!r.width) continue;
       if (!card || r.width * r.height < card.r.width * card.r.height) card = { el, r };
     }
-    const b = card?.el.querySelector("button")?.getBoundingClientRect();
+    // The + among the card's buttons at its right end (+, pencil, menu): the
+    // one drawing a plus icon, else the leftmost of the last three (the
+    // card's link to its site is a button too).
+    const buttons = [...(card?.el.querySelectorAll("button") ?? [])].filter((x) => x.getBoundingClientRect().width);
+    const plus = buttons.find((x) => /plus/i.test(x.innerHTML) && !/circle/i.test(x.className)) ?? buttons.sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x).slice(-3)[0];
+    const b = plus?.getBoundingClientRect();
     return b ? { x: b.x, y: b.y, width: b.width, height: b.height } : null;
   });
   if (!plus) { await page.screenshot({ path: `${OUT}/debug-stack.png` }); throw new Error("no + on the Claude card"); }
   await shot(page, file("claude-desktop-stack-add"), [tab, plus], { crop: { x: 0, y: 0, width: 1280, height: Math.min(900, plus.y + plus.height + 80) } });
   await page.mouse.click(plus.x + plus.width / 2, plus.y + plus.height / 2);
   await wait(2000);
+  // Added · 1 now, or the + missed.
+  if (!(await page.getByText(/(Added|已添加)\s*·\s*1/).first().isVisible().catch(() => false))) {
+    await page.screenshot({ path: `${OUT}/debug-stack-added.png` });
+    throw new Error("the Claude card wasn't added to the aggregation");
+  }
   const on = page.getByRole("button", { name: /^(Switch to Aggregation|切换到聚合模式)$/ }).first();
   await on.click();
   await dialog().waitFor({ timeout: 15000 });
