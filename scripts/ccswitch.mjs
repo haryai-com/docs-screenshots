@@ -56,8 +56,11 @@ async function smallest(...parts) {
   return box;
 }
 
-// First start: a welcome note; close it.
+// First start: a welcome note; close it. (skipTour is defined below; the
+// tour can be up from the start too.)
 if (await dialog().count()) await dialog().getByRole("button").last().click().catch(() => {});
+await wait();
+await page.getByRole("button", { name: /^(Skip|跳过)$/ }).first().click({ timeout: 3000 }).catch(() => {});
 await wait();
 
 // The interface in the guide's language (Settings, Language).

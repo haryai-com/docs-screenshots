@@ -6,7 +6,7 @@
 //
 //   node scripts/win/claude.mjs <en|zh>
 import { mkdirSync } from "node:fs";
-import { around, click, find, grow, paste, read, setOcrLang, shot, sleep, windowOf } from "./screen.mjs";
+import { around, click, find, grow, key, paste, read, setOcrLang, shot, sleep, windowOf } from "./screen.mjs";
 
 const lang = process.argv[2] ?? "en";
 const zh = lang === "zh";
@@ -29,8 +29,9 @@ click(label, 0, -50);
 await sleep(500);
 paste(MESSAGE);
 await sleep(800);
-// Send: the round button at the composer's right end.
-click({ x: label.x + label.width + 35, y: label.y, width: 0, height: label.height });
+// Send with Enter (the runner types in English): the first-run screen puts
+// the model's name under the composer, away from the send button.
+key("{ENTER}");
 log("sent");
 
 const w = windowOf("claude");
