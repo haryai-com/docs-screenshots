@@ -1,0 +1,15 @@
+# A user's own provider (not HaryAI), added after the plugin: does the
+# plugin's haryai route survive the user layer?
+- id: llm-pi-ai
+  config:
+    providers:
+      other:
+        apiKeyEnv: OTHER_API_KEY
+        api: openai-completions
+        baseURL: https://example.invalid/v1
+        models:
+          - id: other-model
+- id: agent-default-model
+  config:
+    provider: haryai
+    model: deepseek-flash
