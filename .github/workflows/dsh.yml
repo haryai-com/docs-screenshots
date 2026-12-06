@@ -33,8 +33,9 @@ jobs:
       - name: Plugin
         env: { PLUGIN_B64: "${{ inputs.plugin_b64 }}" }
         run: |
-          if [ -n "$PLUGIN_B64" ]; then echo "$PLUGIN_B64" | base64 -d > /tmp/plugin.tgz; SPEC=/tmp/plugin.tgz; else SPEC=dsh-haryai; fi
-          dsh plugin --profile web add "$SPEC"
+          # An unpublished tarball goes in before dsh starts; otherwise the
+          # script installs dsh-haryai from npm through Add plugin.
+          if [ -n "$PLUGIN_B64" ]; then echo "$PLUGIN_B64" | base64 -d > /tmp/plugin.tgz; dsh plugin --profile web add /tmp/plugin.tgz; else echo "INSTALL_IN_UI=1" >> "$GITHUB_ENV"; fi
       - name: Shots
         env:
           HARYAI_KEY: "${{ secrets.HARYAI_KEY }}"

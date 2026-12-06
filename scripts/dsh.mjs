@@ -72,9 +72,25 @@ try {
   const pkg = addDialog.locator("input").first();
   await pkg.fill("dsh-haryai");
   await wait(600);
-  await shot(page, file("add-plugin"), [await around(pkg, addDialog.getByRole("button", { name: UI.install }).last())], { crop: addDialog });
-  await page.keyboard.press("Escape");
-  await wait(1000);
+  const install = addDialog.getByRole("button", { name: UI.install }).last();
+  await shot(page, file("add-plugin"), [await around(pkg, install)], { crop: addDialog });
+  if (process.env.INSTALL_IN_UI === "1") {
+    // From npm through the dialog, as a buyer does; then whatever confirm
+    // follows, until HaryAI is listed as installed.
+    await install.click();
+    for (let i = 0; i < 60; i++) {
+      await wait(3000);
+      const confirm = page.getByRole("dialog").last().getByRole("button", { name: UI.install }).last();
+      if (await confirm.isVisible().catch(() => false)) await confirm.click().catch(() => {});
+      if (/HaryAI/.test(await page.locator("main").innerText().catch(() => ""))) break;
+    }
+    await wait(3000);
+    await dump("installed");
+    await page.screenshot({ path: `${OUT}/installed.png` });
+  } else {
+    await page.keyboard.press("Escape");
+    await wait(1000);
+  }
 
   // 2. Settings → Models: Edit on the HaryAI card, the key, Save.
   await page.goto(URL);
