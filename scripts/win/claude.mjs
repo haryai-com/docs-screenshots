@@ -17,9 +17,12 @@ let n = 0;
 const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
 const MESSAGE = zh ? "你好，用一句话回复我" : "Hi, reply in one sentence";
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+// The model's name under the composer: the routed models (deepseek-…) by
+// default, Claude's own labels (Sonnet 5.5…) on the direct card (FLOW direct).
+const MODEL_RE = process.env.FLOW === "direct" ? /^(Claude )?(Opus|Sonnet|Haiku|Fable) \d/ : /^deepseek-/;
 
 // The workflow has opened Claude; the composer shows the routed model's name.
-const label = await find(/^deepseek-/, { wait: 90000, last: true });
+const label = await find(MODEL_RE, { wait: 90000, last: true });
 log("ready", label.text);
 await sleep(2000);
 click(label, 0, -50);
@@ -39,7 +42,7 @@ for (let i = 0; i < 40; i++) {
   await sleep(3000);
   const { lines } = read();
   const mine = lines.filter((l) => isMine(l.text) && l.x > w.x + 300).pop();
-  const model = lines.filter((l) => /^deepseek-/.test(l.text)).pop();
+  const model = lines.filter((l) => MODEL_RE.test(l.text)).pop();
   if (!mine || !model) { log("waiting", lines.filter((l) => l.x > w.x + 300).map((l) => l.text).join(" / ").slice(0, 300)); continue; }
   // (the copy button under the answer reads as a stray character or two)
   // The answer is left-aligned, left of the message's bubble (a side panel
@@ -55,8 +58,17 @@ for (let i = 0; i < 40; i++) {
   prev = now;
 }
 if (!answer.length) { shot(`${OUT}/debug.png`); throw new Error("no answer"); }
-const model = await find(/^deepseek-/, { last: true });
+const model = await find(MODEL_RE, { last: true });
 // The window's frame has an invisible border on the sides and bottom.
-shot(file("claude-answer"), [grow(around(...answer), 4), model], { x: w.x + 8, y: w.y, width: w.width - 16, height: w.height - 8 });
+const frame = { x: w.x + 8, y: w.y, width: w.width - 16, height: w.height - 8 };
+shot(file("claude-answer"), [grow(around(...answer), 4), model], frame);
+// The model menu, opened from the model's name (every model the import put
+// there: the aggregation's Claude models under the routed ones).
+if (process.env.FLOW === "direct" || process.env.FLOW === "stack") {
+  click(model);
+  await sleep(1500);
+  log("menu", read().lines.filter((l) => l.x > w.x + 300).map((l) => l.text).join(" / ").slice(0, 400));
+  shot(file("claude-model-menu"), [], frame);
+}
 console.log(`${n} screenshots in ${OUT}`);
 process.exit(0);

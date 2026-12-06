@@ -4,8 +4,12 @@
 //
 //   node scripts/ccswitch.mjs <cc-switch.exe> <en|zh>
 //
-// CCSWITCH_LINKS: the three import links (codex, claude, claude-desktop) the
-// account page makes, for the demo key (a repo secret). A ccswitch:// link
+// CCSWITCH_LINKS: the import links (codex, claude, claude-desktop, and
+// claude-desktop-claude: Claude's models, a direct card) the account page
+// makes, for the demo key (a repo secret). FLOW: route (the default: Codex,
+// Claude Code, then Claude Desktop through CC Switch's route), direct (Claude
+// Desktop on the Claude card only, switched on import, no route) or stack (the
+// route, then the Claude card added in CC Switch's aggregation). A ccswitch:// link
 // reaches the running app as a second start with the link as its argument,
 // which is what Windows does when the browser opens one.
 import { spawn } from "node:child_process";
@@ -17,6 +21,7 @@ const [exe, lang = "en"] = process.argv.slice(2);
 const links = JSON.parse(process.env.CCSWITCH_LINKS ?? "{}");
 if (!exe || !links.codex) throw new Error("usage: CCSWITCH_LINKS=… node scripts/ccswitch.mjs <cc-switch.exe> <en|zh>");
 const OUT = `out/ccswitch/${lang}`;
+const FLOW = process.env.FLOW || "route";
 /** What a provider card says when it is the one in use. */
 const IN_USE = lang === "zh" ? "使用中" : "In use";
 mkdirSync(OUT, { recursive: true });
@@ -67,6 +72,12 @@ if (lang === "zh") {
   await wait(1500);
 }
 
+/** CC Switch 4.0.48's ten-step tour, up after the first import: skipped. */
+async function skipTour() {
+  const skip = page.getByRole("button", { name: /^(Skip|跳过)$/ }).first();
+  if (await skip.isVisible().catch(() => false)) { await skip.click(); await wait(1000); }
+}
+
 /** Opens an import link, sets "switch to it after import", imports. */
 async function importLink(link, mark, switchAfter = true) {
   spawn(exe, [link], { detached: true, stdio: "ignore" }).unref();
@@ -79,6 +90,7 @@ async function importLink(link, mark, switchAfter = true) {
   if (mark) await shot(page, file(mark), [toggle, importButton], { crop: dialog() });
   await importButton.click();
   await wait(3000);
+  await skipTour();
   if (await dialog().isVisible().catch(() => false)) {
     await page.screenshot({ path: `${OUT}/debug-import-${n}.png` });
     const toasts = await page.evaluate(() => [...document.querySelectorAll("[data-sonner-toast],[role=status],[role=alert],li[data-type]")].map((t) => t.innerText).join(" | "));
@@ -101,12 +113,22 @@ async function appPage(app, name) {
   }
 }
 
-// Codex: the import dialog, then the provider in use.
-await importLink(links.codex, "codex-import");
-await appPage("Codex", "codex-in-use");
-// Claude Code and Claude Desktop take theirs the same way.
-await importLink(links.claude);
-await appPage("Claude Code", "claude-code-in-use");
+if (FLOW === "direct") {
+  // Claude's models only: a direct card, switched on import, no route.
+  await importLink(links["claude-desktop-claude"], "claude-desktop-claude-direct", true);
+  await browser.close().catch(() => {});
+  console.log(`${n} screenshots in ${OUT}`);
+  process.exit(0);
+}
+
+if (FLOW === "route") {
+  // Codex: the import dialog, then the provider in use.
+  await importLink(links.codex, "codex-import");
+  await appPage("Codex", "codex-in-use");
+  // Claude Code and Claude Desktop take theirs the same way.
+  await importLink(links.claude);
+  await appPage("Claude Code", "claude-code-in-use");
+}
 // Claude Desktop takes HaryAI only through CC Switch's local route (its menu
 // wants claude-* names, so CC Switch maps them): switching to it straight
 // after import fails silently ("switch Claude Desktop to the routing mode
@@ -133,6 +155,45 @@ await shot(page, file("claude-desktop-route-to"), [routeTo, confirmRouting], { c
 await confirmRouting.click();
 await wait(3000);
 await shot(page, file("claude-desktop-routed"), [await smallest("HaryAI", "haryai.com")], { crop: { x: 0, y: 0, width: 1280, height: 400 } });
+
+if (FLOW === "stack") {
+  // The Claude card beside the routed one, added in CC Switch's aggregation:
+  // the Aggregation tab, + on HaryAI Claude under Available, Switch to
+  // Aggregation, then the dialog's own Switch to Aggregation.
+  await importLink(links["claude-desktop-claude"], "claude-desktop-claude-import", false);
+  await page.getByRole("button", { name: "Claude Desktop", exact: true }).first().click();
+  await wait(1500);
+  const tab = page.getByRole("tab", { name: /Aggregation|聚合/ }).or(page.getByRole("button", { name: /^(Aggregation|聚合)$/ })).first();
+  await tab.click();
+  await wait(2000);
+  // The Claude card (its name, not the default HaryAI card) and its first
+  // button: the +.
+  const plus = await page.evaluate(() => {
+    let card = null;
+    for (const el of document.querySelectorAll("body *")) {
+      const t = el.innerText ?? "";
+      if (!t.includes("HaryAI Claude") || !t.includes("haryai.com") || !el.querySelector("button")) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width) continue;
+      if (!card || r.width * r.height < card.r.width * card.r.height) card = { el, r };
+    }
+    const b = card?.el.querySelector("button")?.getBoundingClientRect();
+    return b ? { x: b.x, y: b.y, width: b.width, height: b.height } : null;
+  });
+  if (!plus) { await page.screenshot({ path: `${OUT}/debug-stack.png` }); throw new Error("no + on the Claude card"); }
+  await shot(page, file("claude-desktop-stack-add"), [tab, plus], { crop: { x: 0, y: 0, width: 1280, height: Math.min(900, plus.y + plus.height + 80) } });
+  await page.mouse.click(plus.x + plus.width / 2, plus.y + plus.height / 2);
+  await wait(2000);
+  const on = page.getByRole("button", { name: /^(Switch to Aggregation|切换到聚合模式)$/ }).first();
+  await on.click();
+  await dialog().waitFor({ timeout: 15000 });
+  await wait(800);
+  const confirmStack = dialog().getByRole("button").last();
+  await shot(page, file("claude-desktop-stack-switch"), [confirmStack], { crop: dialog() });
+  await confirmStack.click();
+  await wait(3000);
+  await page.screenshot({ path: `${OUT}/${String(++n).padStart(2, "0")}-claude-desktop-stacked.png` });
+}
 
 await browser.close().catch(() => {});
 console.log(`${n} screenshots in ${OUT}`);
