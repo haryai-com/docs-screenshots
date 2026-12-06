@@ -26,7 +26,7 @@ when an app changes, rerun its workflow and fetch the result.
 | `mac-codex` | `scripts/mac/codex.mjs` | `codex-mac/<en\|zh>/` | same, macOS | ~$0.006 |
 | `claude` | `scripts/win/claude.mjs` | `claude/<en\|zh>/` | /docs/setup, Claude Desktop check | ~$0.006 |
 | `mac-claude` | `scripts/mac/claude.mjs` | `claude-mac/<en\|zh>/` | same, macOS | ~$0.006 |
-| `mac-claude` `-f flow=stack` / `direct` | `scripts/mac/ccswitch.mjs` + `claude.mjs` | `ccswitch-mac/<en\|zh>/claude-desktop-*`, `claude-mac/<en\|zh>/claude-{stack,direct}-menu` (copied by hand, cropped to the window: fetch.mjs takes only `claude-mac` from this workflow) | /docs/claude-desktop, its two ways for Claude's models | ~$0.2 (Claude Desktop's first message writes a big cache) |
+| `claude` / `mac-claude` `-f flow=stack` / `direct` | `scripts/mac/ccswitch.mjs` + `claude.mjs` | `ccswitch{,-mac}/<en\|zh>/claude-desktop-*`, `claude{,-mac}/<en\|zh>/claude-{stack,direct}-menu` (copied by hand, the macOS menus cropped to the window: fetch.mjs takes only `claude`/`claude-mac` from these workflows) | /docs/claude-desktop, its two ways for Claude's models | ~$0.2 (Claude Desktop's first message writes a big cache) |
 | `beeftv` | `scripts/beeftv.mjs` (Windows) | `beeftv/` | /zh/docs/beeftv | free |
 | `comfyui` | `scripts/comfyui.mjs` (Linux, Chrome; the pack in `scripts/comfyui-pack.json`) | `comfyui/<en\|zh>/` | /docs/comfyui | free |
 | `newapi` | `scripts/newapi.mjs` (Linux, Chrome; New API from its official image `calciumion/new-api:latest`, SQLite, root set up by the workflow) | `newapi/<en\|zh>/` | /docs/new-api | free (model list and balance only) |
