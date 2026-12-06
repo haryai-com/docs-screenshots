@@ -1,0 +1,41 @@
+name: dsh-provider-probe
+# Does an unpublished dsh-haryai that brings its own HaryAI model provider
+# (a second llm-pi-ai instance in its patch) work: (a) fresh, a headless
+# one-word task on haryai/deepseek-flash; (b) beside a provider the user
+# added by hand with the same id `haryai`; plus the web Settings → Models
+# shot. Cost: two one-word replies on deepseek-flash.
+on:
+  workflow_dispatch:
+    inputs:
+      plugin_b64: { description: "npm pack tarball, base64", required: true }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    env:
+      HARYAI_API_KEY: "${{ secrets.HARYAI_KEY }}"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm i -g pnpm @deepseek-ai/dsh && npm i playwright-core@1 && sudo apt-get install -y -q fonts-noto-cjk >/dev/null
+      - name: Install
+        env: { PLUGIN_B64: "${{ inputs.plugin_b64 }}" }
+        run: |
+          mkdir -p out
+          echo "$PLUGIN_B64" | base64 -d > /tmp/plugin.tgz
+          for p in headless web; do dsh plugin --profile $p add /tmp/plugin.tgz > out/add-$p.txt 2>&1 || echo "exit $?" >> out/add-$p.txt; done
+          dsh --profile headless --dump-config > out/headless.yml 2>&1 || true
+      - name: (a) fresh
+        run: timeout 300 dsh --profile headless --patch scripts/dsh/default-model.cordis.yml "Reply with the single word OK." > out/a.txt 2>&1 || echo "exit $?" >> out/a.txt; tail -20 out/a.txt
+      - name: (b) beside a hand-added haryai
+        run: timeout 300 dsh --profile headless --patch scripts/dsh/haryai.cordis.yml "Reply with the single word OK." > out/b.txt 2>&1 || echo "exit $?" >> out/b.txt; tail -20 out/b.txt
+      - name: Web
+        run: |
+          (env -u HARYAI_API_KEY dsh web --no-open > out/web.log 2>&1 &)
+          for i in $(seq 1 60); do grep -qoE 'http://127[^ ]+' out/web.log && break; sleep 2; done
+          URL=$(grep -oE 'http://127\.0\.0\.1[^ ]*' out/web.log | head -1)
+          node scripts/dsh/explore.mjs "$URL" zh || true
+          grep -iE "error|haryai" out/web.log | head -20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: dsh-provider-probe, path: out }

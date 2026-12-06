@@ -1,0 +1,5 @@
+# Only the default model: the provider comes from the plugin (dsh-haryai 0.2+).
+- id: agent-default-model
+  config:
+    provider: haryai
+    model: deepseek-flash
