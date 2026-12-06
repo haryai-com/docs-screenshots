@@ -41,8 +41,8 @@ try {
   await wait(2000);
   await rec("before");
   // 1. HaryAI's card: Edit, paste the key, Save.
-  const haryCard = page.locator("div").filter({ hasText: /^HaryAI/ }).filter({ has: page.getByRole("button", { name: /^编辑$/ }) }).last();
-  await haryCard.getByRole("button", { name: /^编辑$/ }).click();
+  // DeepSeek's card opens expanded on a fresh install; HaryAI's is the one Edit.
+  await page.getByRole("button", { name: /^编辑$/ }).last().click();
   await wait(1500);
   await rec("edit-haryai");
   await page.locator("input[type=password]").last().fill(process.env.HARYAI_KEY_FOR_FORM ?? "");
