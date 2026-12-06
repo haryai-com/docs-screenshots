@@ -1,0 +1,27 @@
+name: dsh-capture
+# Records the exact requests DeepSeek Harness sends to HaryAI for a Claude
+# model (bodies only, through scripts/dsh/capture-proxy.mjs), one headless
+# one-word task each on Haiku and Sonnet. Cost: well under a cent.
+on: workflow_dispatch
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    env:
+      HARYAI_API_KEY: "${{ secrets.HARYAI_KEY }}"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm i -g pnpm @deepseek-ai/dsh && mkdir -p out
+      - name: Haiku, Sonnet
+        run: |
+          for m in claude-haiku-5-5 claude-sonnet-5-5; do
+            (node scripts/dsh/capture-proxy.mjs 8787 &) ; sleep 1
+            timeout 240 dsh --profile headless --patch scripts/dsh/capture-$m.cordis.yml "Reply with the single word OK." > out/$m.txt 2>&1 || echo "exit $?" >> out/$m.txt
+            pkill -f capture-proxy.mjs || true
+            mkdir -p out/$m && mv out/capture/* out/$m/ 2>/dev/null || true
+            tail -5 out/$m.txt
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: dsh-capture, path: out }

@@ -1,0 +1,14 @@
+# HaryAI through the recording proxy (scripts/dsh/capture-proxy.mjs), claude-haiku-5-5 as the default.
+- id: llm-pi-ai
+  config:
+    providers:
+      haryai:
+        apiKeyEnv: HARYAI_API_KEY
+        api: openai-completions
+        baseURL: http://127.0.0.1:8787/v1
+        models:
+          - id: claude-haiku-5-5
+- id: agent-default-model
+  config:
+    provider: haryai
+    model: claude-haiku-5-5
