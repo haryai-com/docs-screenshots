@@ -78,12 +78,8 @@ try {
     // From npm through the dialog, as a buyer does; then whatever confirm
     // follows, until HaryAI is listed as installed.
     await install.click();
-    for (let i = 0; i < 60; i++) {
-      await wait(3000);
-      const confirm = page.getByRole("dialog").last().getByRole("button", { name: UI.install }).last();
-      if (await confirm.isVisible().catch(() => false)) await confirm.click().catch(() => {});
-      if (/HaryAI/.test(await page.locator("main").innerText().catch(() => ""))) break;
-    }
+    // The dialog turns into "Installed" with Enable now (about a minute: pnpm from npm).
+    await page.getByRole("dialog").last().getByRole("button", { name: UI.enableNow }).first().waitFor({ timeout: 180000 });
     await wait(3000);
     await dump("installed");
     // Installed from the dialog, a plugin starts switched off: Enable now.
