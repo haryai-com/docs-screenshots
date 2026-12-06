@@ -175,7 +175,9 @@ if (FLOW === "stack") {
     let card = null;
     for (const el of document.querySelectorAll("body *")) {
       const t = el.innerText ?? "";
-      if (!t.includes("HaryAI Claude") || !t.includes("haryai.com") || !el.querySelector("button")) continue;
+      // The whole row: its name, its site (a button too) and the + / pencil /
+      // menu buttons at its right end.
+      if (!t.includes("HaryAI Claude") || !t.includes("haryai.com") || el.querySelectorAll("button").length < 3 || t.includes("Claude Desktop Official")) continue;
       const r = el.getBoundingClientRect();
       if (!r.width) continue;
       if (!card || r.width * r.height < card.r.width * card.r.height) card = { el, r };
