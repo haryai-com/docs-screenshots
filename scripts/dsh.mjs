@@ -146,8 +146,9 @@ try {
   };
   writeFileSync(`${OUT}/flash.txt`, await ask(UI.ok));
   await dump("answered");
-  // zh: Claude through the same provider (openai-completions).
-  if (lang === "zh") {
+  // zh, CLAUDE_CHECK=1: Claude through the same provider (openai-completions),
+  // when the plugin lists it again (left out since 12-06: agent requests failed).
+  if (lang === "zh" && process.env.CLAUDE_CHECK === "1") {
     await openMenu();
     await pickModel(CLAUDE);
     writeFileSync(`${OUT}/claude.txt`, await ask(UI.ok));
