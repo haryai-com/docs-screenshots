@@ -9,6 +9,7 @@
 // workflow sets.
 import { spawn, execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { around, shot } from "./mark.mjs";
 
