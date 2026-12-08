@@ -1,7 +1,10 @@
 name: beeftv
 # Marked screenshots of HaryAI in BeefTV on Windows (scripts/beeftv.mjs);
 # nothing is generated. The artifact holds out/beeftv/*.png.
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: "BeefTV release tag (e.g. v2.8.5); empty is the latest", required: false, default: "" }
 jobs:
   shots:
     runs-on: windows-latest
@@ -14,7 +17,7 @@ jobs:
         shell: bash
         env: { GH_TOKEN: "${{ github.token }}", MSYS_NO_PATHCONV: "1" }
         run: |
-          gh release download -R glanderness/BeefTV -p '*-windows-amd64.zip' -D dl
+          gh release download ${{ inputs.version }} -R glanderness/BeefTV -p '*-windows-amd64.zip' -D dl
           mkdir -p apps/beeftv && unzip -q dl/BeefTV-*.zip -d apps/beeftv
           for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v BeefTV.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
           powershell -NoProfile -Command "(New-Object -ComObject Shell.Application).MinimizeAll()"
