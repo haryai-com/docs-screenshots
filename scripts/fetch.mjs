@@ -53,7 +53,10 @@ for (const wf of workflows) {
     // The site names a shot without its number (ccswitch/en/codex-import) or
     // with it (beeftv/01-install): whichever exists.
     const candidates = [name.replace(/^\d+-/, ""), name].map((n) => join(SITE, dir, sub, `${n}.webp`));
-    const target = candidates.find(existsSync) ?? (addNew ? candidates[0] : null);
+    // A new set in a subfolder (beeftv/new/) names its shots like the
+    // folder above it does.
+    const numbered = existsSync(join(SITE, dir, `${name}.webp`));
+    const target = candidates.find(existsSync) ?? (addNew ? candidates[numbered ? 1 : 0] : null);
     if (!target) { console.log(`  new, skipped: ${dir}/${sub}/${name}`); continue; }
     mkdirSync(dirname(target), { recursive: true });
     execFileSync("cwebp", ["-quiet", "-q", "85", png, "-o", target]);

@@ -8,7 +8,7 @@
 // group). The WebView2 debugging port is opened by the policy key the
 // workflow sets.
 import { spawn, execFileSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { around, shot } from "./mark.mjs";
@@ -139,6 +139,15 @@ await step("model-config", async () => {
   await wait(1500);
   const fetchModels = await btn(await inCard("拉取模型", "HaryAI", "BeefTV 官方算力"));
   await shot(page, file("model-config"), [fetchModels]);
+  // The manual setup's dialog (2.8+), for its steps' wording.
+  const add = page.getByText("添加模型服务", { exact: true }).first();
+  if (await add.count()) {
+    await add.click();
+    await wait(1500);
+    await debug("add-service");
+    await page.keyboard.press("Escape");
+    await wait(600);
+  }
 });
 
 // 8. A video node: its model menu lists HaryAI's models (Seedance, HappyWan).
@@ -200,6 +209,12 @@ await step("draft", async () => {
   await page.keyboard.press("Escape");
   await wait(600);
 });
+
+// 2.8+ has its own set beside the old one: out/beeftv/new/.
+if (newUi) {
+  mkdirSync(`${OUT}/new`, { recursive: true });
+  for (const f of readdirSync(OUT).filter((f) => /^\d+-.+\.png$/.test(f))) renameSync(`${OUT}/${f}`, `${OUT}/new/${f}`);
+}
 
 await browser.close().catch(() => {});
 try { execFileSync("taskkill", ["/F", "/T", "/PID", String(app.pid)], { stdio: "ignore" }); } catch {}
