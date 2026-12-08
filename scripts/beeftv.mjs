@@ -110,49 +110,66 @@ await synced.waitFor({ timeout: 60000 });
 await shot(page, file("synced"), [synced], { crop: dialog() });
 
 // 7. Model configuration: HaryAI's channel, Fetch models (for manual setups
-// and model updates).
-await page.keyboard.press("Escape");
-await wait(600);
-await sidebar();
-// The entry's name changes between BeefTV versions; on a miss, say which
-// entries there are and keep a full shot for the next fix.
-if (!(await nav("模型配置").count())) {
-  const titles = await page.locator(".app-workspace-nav-title").allInnerTexts();
-  const links = await page.locator("a.app-workspace-nav-link").evaluateAll((as) => as.map((a) => `${a.textContent.trim()} -> ${a.getAttribute("href")}`));
-  console.log("nav titles:", JSON.stringify(titles), "links:", JSON.stringify(links));
-  await page.screenshot({ path: join(OUT, "debug-sidebar.png") });
+// and model updates). BeefTV 2026-12 moved it under 设置 (bottom of the
+// sidebar); each step below leaves its page text and a full shot when its
+// anchor is missing, so one run shows what changed.
+async function debug(name) {
+  const text = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 1500);
+  console.log(`[${name}] ${text}`);
+  await page.screenshot({ path: join(OUT, `debug-${name}.png`) });
 }
-await nav("模型配置").click();
-await wait(2000);
-const fetchModels = await btn(await inCard("拉取模型", "HaryAI", "BeefTV 官方算力"));
-await shot(page, file("model-config"), [fetchModels]);
-
-// 8. A video node: its model menu lists HaryAI's models.
-await sidebar();
-await nav("首页").click();
-await wait(1000);
-await page.getByText("视频生成", { exact: true }).first().click();
-await wait(3000);
-// Its model menu: HaryAI as the provider and its Seedance models.
-await page.getByText(/^Seedance 2\.5/).last().click();
-await wait(1000);
-const menu = await around(page.getByText("默认供应商", { exact: true }).last(), page.getByText(/^Seedance 2\.5 Unlock$/).last());
-await shot(page, file("pick-model"), [menu]);
+async function step(name, fn) {
+  try { await fn(); } catch (e) { console.log(`step ${name} failed: ${e.message.split("\n")[0]}`); await debug(name).catch(() => {}); }
+}
 await page.keyboard.press("Escape");
 await wait(600);
+await step("model-config", async () => {
+  await sidebar();
+  if (await nav("模型配置").count()) await nav("模型配置").click();
+  else await page.getByText("设置", { exact: true }).last().click();
+  await wait(2000);
+  for (const tab of ["模型服务", "模型配置", "模型"]) {
+    const t = page.getByText(tab, { exact: true }).first();
+    if (await t.count()) { await t.click(); await wait(1500); break; }
+  }
+  await debug("settings");
+  const fetchModels = await btn(await inCard("拉取模型", "HaryAI", "BeefTV 官方算力"));
+  await shot(page, file("model-config"), [fetchModels]);
+});
+
+// 8. A video node: its model menu lists HaryAI's models (Seedance, HappyWan).
+await page.keyboard.press("Escape");
+await wait(600);
+await step("pick-model", async () => {
+  await sidebar();
+  if (await nav("首页").count()) await nav("首页").click();
+  else await nav("开始创作").click();
+  await wait(1500);
+  await page.getByText("视频生成", { exact: true }).first().click();
+  await wait(3000);
+  await page.getByText(/^(Seedance 2\.5|HappyWan)/).last().click();
+  await wait(1000);
+  const last = (await page.getByText(/^HappyWan$/).count()) ? page.getByText(/^HappyWan$/).last() : page.getByText(/^Seedance 2\.5 Unlock$/).last();
+  const menu = await around(page.getByText("默认供应商", { exact: true }).last(), last);
+  await shot(page, file("pick-model"), [menu]);
+  await page.keyboard.press("Escape");
+  await wait(600);
+});
 
 // 9. Seedance 2.5's settings: the draft switch (样片预览). Escape left the
 // node unselected; select it again so its panel shows.
-const node = await page.getByText(/^视频节点/).first().boundingBox();
-await page.mouse.click(node.x + 200, node.y + 120);
-await wait(800);
-const settingsChip = page.getByText(/^\d+P · /).last();
-await settingsChip.click();
-await wait(800);
-const draftRow = page.getByText("样片预览 (480P)", { exact: true }).last();
-await shot(page, file("draft"), [draftRow]);
-await page.keyboard.press("Escape");
-await wait(600);
+await step("draft", async () => {
+  const node = await page.getByText(/^视频节点/).first().boundingBox();
+  await page.mouse.click(node.x + 200, node.y + 120);
+  await wait(800);
+  const settingsChip = page.getByText(/^\d+P · /).last();
+  await settingsChip.click();
+  await wait(800);
+  const draftRow = page.getByText("样片预览 (480P)", { exact: true }).last();
+  await shot(page, file("draft"), [draftRow]);
+  await page.keyboard.press("Escape");
+  await wait(600);
+});
 
 await browser.close().catch(() => {});
 try { execFileSync("taskkill", ["/F", "/T", "/PID", String(app.pid)], { stdio: "ignore" }); } catch {}
