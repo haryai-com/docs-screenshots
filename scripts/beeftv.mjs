@@ -126,13 +126,17 @@ await wait(600);
 await step("model-config", async () => {
   await sidebar();
   if (await nav("模型配置").count()) await nav("模型配置").click();
-  else await page.getByText("设置", { exact: true }).last().click();
-  await wait(2000);
-  for (const tab of ["模型服务", "模型配置", "模型"]) {
-    const t = page.getByText(tab, { exact: true }).first();
-    if (await t.count()) { await t.click(); await wait(1500); break; }
+  else {
+    // 2.8+: 设置 sits at the sidebar's foot, a button with the same title.
+    await page.locator(".app-workspace-nav-title", { hasText: /^设置$/ }).first().click();
+    await wait(2000);
+    await debug("settings");
+    for (const tab of ["模型服务", "模型配置", "模型渠道", "模型"]) {
+      const t = page.getByText(tab, { exact: true }).first();
+      if (await t.count()) { await t.click(); await wait(1500); await debug(`settings-${tab}`); break; }
+    }
   }
-  await debug("settings");
+  await wait(1500);
   const fetchModels = await btn(await inCard("拉取模型", "HaryAI", "BeefTV 官方算力"));
   await shot(page, file("model-config"), [fetchModels]);
 });
@@ -143,7 +147,16 @@ await wait(600);
 await step("pick-model", async () => {
   await sidebar();
   if (await nav("首页").count()) await nav("首页").click();
-  else await nav("开始创作").click();
+  else {
+    // 2.8+: the home page is the agent; canvases live under 项目.
+    await nav("项目").click();
+    await wait(2000);
+    await debug("projects");
+    for (const label of [/^新建项目$/, /^新建画布$/, /^新建$/, /^创建项目$/, /新建/]) {
+      const b = page.getByText(label).first();
+      if (await b.count()) { await b.click(); await wait(2500); await debug("project-new"); break; }
+    }
+  }
   await wait(1500);
   await page.getByText("视频生成", { exact: true }).first().click();
   await wait(3000);
