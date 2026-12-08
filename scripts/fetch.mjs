@@ -50,6 +50,7 @@ for (const wf of workflows) {
     if (parts[0] !== dir) continue;
     const sub = parts.slice(1, -1).join("/");
     const name = basename(png, ".png");
+    if (name.startsWith("debug-")) continue;
     // The site names a shot without its number (ccswitch/en/codex-import) or
     // with it (beeftv/01-install): whichever exists.
     const candidates = [name.replace(/^\d+-/, ""), name].map((n) => join(SITE, dir, sub, `${n}.webp`));
