@@ -144,6 +144,7 @@ await step("model-config", async () => {
 // 8. A video node: its model menu lists HaryAI's models (Seedance, HappyWan).
 await page.keyboard.press("Escape");
 await wait(600);
+let newUi = false;
 await step("pick-model", async () => {
   await sidebar();
   if (await nav("首页").count()) {
@@ -151,6 +152,7 @@ await step("pick-model", async () => {
     await wait(1500);
     await page.getByText("视频生成", { exact: true }).first().click();
   } else {
+    newUi = true;
     // 2.8+: the home page is the agent; canvases live under 项目.
     await nav("项目").click();
     await wait(2000);
@@ -183,6 +185,13 @@ await step("draft", async () => {
   const node = await page.getByText(/^视频节点/).first().boundingBox();
   await page.mouse.click(node.x + 200, node.y + 120);
   await wait(800);
+  if (newUi) {
+    // 2.8+ starts the node on BeefTV's default video model (HappyWan here).
+    await page.getByText("HappyWan", { exact: true }).last().click();
+    await wait(1000);
+    await page.getByText("Seedance 2.5", { exact: true }).last().click();
+    await wait(1500);
+  }
   const settingsChip = page.getByText(/^\d+P · /).last();
   await settingsChip.click();
   await wait(800);
