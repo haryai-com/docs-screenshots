@@ -152,10 +152,10 @@ await step("pick-model", async () => {
     await nav("项目").click();
     await wait(2000);
     await debug("projects");
-    for (const label of [/^创建新的视频项目$/, /^新建项目$/, /^新建画布$/]) {
-      const b = page.getByText(label).first();
-      if (await b.count()) { await b.click(); await wait(4000); await debug("project-new"); break; }
-    }
+    // The 开始创作 card above "创建新的视频项目" (the sidebar has one too).
+    await page.getByText(/^开始创作$/).last().click();
+    await wait(4000);
+    await debug("project-new");
     for (const label of [/^视频生成$/, /^视频$/, /^添加节点$/, /^\+$/]) {
       const b = page.getByText(label).first();
       if (await b.count()) { await b.click(); await wait(2500); await debug("canvas-video"); break; }
