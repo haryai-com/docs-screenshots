@@ -131,7 +131,7 @@ await step("model-config", async () => {
     await page.locator(".app-workspace-nav-title", { hasText: /^设置$/ }).first().click();
     await wait(2000);
     await debug("settings");
-    for (const tab of ["模型服务", "模型配置", "模型渠道", "模型"]) {
+    for (const tab of ["模型与渠道", "模型服务", "模型配置", "模型渠道"]) {
       const t = page.getByText(tab, { exact: true }).first();
       if (await t.count()) { await t.click(); await wait(1500); await debug(`settings-${tab}`); break; }
     }
@@ -152,9 +152,13 @@ await step("pick-model", async () => {
     await nav("项目").click();
     await wait(2000);
     await debug("projects");
-    for (const label of [/^新建项目$/, /^新建画布$/, /^新建$/, /^创建项目$/, /新建/]) {
+    for (const label of [/^创建新的视频项目$/, /^新建项目$/, /^新建画布$/]) {
       const b = page.getByText(label).first();
-      if (await b.count()) { await b.click(); await wait(2500); await debug("project-new"); break; }
+      if (await b.count()) { await b.click(); await wait(4000); await debug("project-new"); break; }
+    }
+    for (const label of [/^视频生成$/, /^视频$/, /^添加节点$/, /^\+$/]) {
+      const b = page.getByText(label).first();
+      if (await b.count()) { await b.click(); await wait(2500); await debug("canvas-video"); break; }
     }
   }
   await wait(1500);
