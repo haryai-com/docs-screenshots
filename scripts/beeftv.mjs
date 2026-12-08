@@ -146,8 +146,11 @@ await page.keyboard.press("Escape");
 await wait(600);
 await step("pick-model", async () => {
   await sidebar();
-  if (await nav("首页").count()) await nav("首页").click();
-  else {
+  if (await nav("首页").count()) {
+    await nav("首页").click();
+    await wait(1500);
+    await page.getByText("视频生成", { exact: true }).first().click();
+  } else {
     // 2.8+: the home page is the agent; canvases live under 项目.
     await nav("项目").click();
     await wait(2000);
@@ -159,10 +162,11 @@ await step("pick-model", async () => {
     // "双击画布 · 自由生成节点": a double-click left of the agent panel.
     await page.mouse.dblclick(420, 420);
     await wait(2000);
-    await debug("canvas-dblclick");
+    // The 创作节点 menu: 图片 视频 文本 音频.
+    await page.getByText("视频", { exact: true }).last().click();
+    await wait(2500);
+    await debug("video-node");
   }
-  await wait(1500);
-  await page.getByText("视频生成", { exact: true }).first().click();
   await wait(3000);
   await page.getByText(/^(Seedance 2\.5|HappyWan)/).last().click();
   await wait(1000);
