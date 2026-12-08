@@ -113,6 +113,14 @@ await shot(page, file("synced"), [synced], { crop: dialog() });
 await page.keyboard.press("Escape");
 await wait(600);
 await sidebar();
+// The entry's name changes between BeefTV versions; on a miss, say which
+// entries there are and keep a full shot for the next fix.
+if (!(await nav("模型配置").count())) {
+  const titles = await page.locator(".app-workspace-nav-title").allInnerTexts();
+  const links = await page.locator("a.app-workspace-nav-link").evaluateAll((as) => as.map((a) => `${a.textContent.trim()} -> ${a.getAttribute("href")}`));
+  console.log("nav titles:", JSON.stringify(titles), "links:", JSON.stringify(links));
+  await page.screenshot({ path: join(OUT, "debug-sidebar.png") });
+}
 await nav("模型配置").click();
 await wait(2000);
 const fetchModels = await btn(await inCard("拉取模型", "HaryAI", "BeefTV 官方算力"));
