@@ -122,9 +122,13 @@ async function importLink(link, mark, switchAfter = true) {
   await skipTour();
 }
 
+// The sidebar row: CC Switch 4.0.51 shows a "Routing" badge beside Claude
+// Desktop once it routes, and the name is cut to "Claude Des…".
+const SIDEBAR_DESKTOP = /^Claude Des/;
+
 /** An app's page, its HaryAI card marked by its status, cut below the card. */
 async function appPage(app, name, status) {
-  click(await find(app, { within: { ...win(), width: 200 } }));
+  click(await find(app === "Claude Desktop" ? SIDEBAR_DESKTOP : app, { within: { ...win(), width: 200 } }));
   await sleep(2000);
   const url = await find("haryai.com", { within: { ...win(), x: win().x + 200 } });
   const badge = await find(status, { within: { x: url.x, y: url.y - 30, width: 1200, height: 60 } });
@@ -145,7 +149,7 @@ function look(name) {
 if (FLOW === "direct") {
   // Claude's models only: a direct card, switched on import, no route.
   await importLink(links["claude-desktop-claude"], "claude-desktop-claude-import", true);
-  click(await find("Claude Desktop", { within: { ...win(), width: 200 } }));
+  click(await find(SIDEBAR_DESKTOP, { within: { ...win(), width: 200 } }));
   await sleep(2000);
   look("claude-desktop-claude-page");
   console.log(`${n} screenshots in ${OUT}`);
@@ -161,7 +165,7 @@ if (FLOW === "route") {
 
 // Claude Desktop only through CC Switch's local route (see scripts/ccswitch.mjs).
 await importLink(links["claude-desktop"], "claude-desktop-import", false);
-click(await find("Claude Desktop", { within: { ...win(), width: 200 } }));
+click(await find(SIDEBAR_DESKTOP, { within: { ...win(), width: 200 } }));
 await sleep(1500);
 const routingTab = await find(T.routing, { within: { ...win(), height: 140 } });
 click(routingTab);
@@ -191,7 +195,7 @@ if (FLOW === "stack") {
   // (v4.0.48): the routed card stays the default, the Claude card's models
   // join Claude Desktop's menu.
   await importLink(links["claude-desktop-claude"], "claude-desktop-claude-import", false);
-  click(await find("Claude Desktop", { within: { ...win(), width: 200 } }));
+  click(await find(SIDEBAR_DESKTOP, { within: { ...win(), width: 200 } }));
   await sleep(2000);
   const tab = await find(T.stackTab, { within: { ...win(), height: 140 } });
   click(tab);
