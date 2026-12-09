@@ -31,8 +31,8 @@ const OUT = `out/newapi/${lang}`;
 mkdirSync(OUT, { recursive: true });
 // New API's own labels (web/src/i18n/locales); its language follows the browser's.
 const UI = lang === "zh"
-  ? { uploadPlugin: /上传插件/, fetchSource: /^\s*拉取\s*$/, upload: /^\s*上传\s*$/, sourceUrl: /github\.com\/owner/, models: /^模型$/, pricing: "定价", exprMode: "表达式编辑器", visualMode: /可视化编辑器/, savePrice: /保存模型价格/, name: /^名称/, menu: /打开菜单/, query: /查询余额/, update: /更新余额/, create: /^\s*创建渠道\s*$/, search: /搜索提供商/, address: /留空使用默认/, key: /输入此渠道的 API 密钥/, fetch: /从上游获取/, selectAll: /全选 .* 中的模型/, plugins: /选择上游网关已安装的任务插件/ }
-  : { uploadPlugin: /Upload plugin/, fetchSource: /^\s*Fetch\s*$/, upload: /^\s*Upload\s*$/, sourceUrl: /github\.com\/owner/, models: /^Models$/, pricing: "Pricing", exprMode: "Expression editor", visualMode: /Visual editor/, savePrice: /Save model prices/, name: /^Name/, menu: /Open menu/, query: /Query Balance/, update: /Update Balance/, create: /^\s*Create Channel\s*$/, search: /Search providers/, address: /Leave empty to use default/, key: /Enter API key for this channel/, fetch: /Fetch from Upstream/, selectAll: /Select all models in /, plugins: /Select the task plugins installed/ };
+  ? { uploadPlugin: /上传插件/, fetchSource: /^\s*拉取\s*$/, upload: /^\s*上传\s*$/, sourceUrl: /github\.com\/owner/, models: /^模型$/, pricing: "定价", exprMode: "表达式编辑器", visualMode: /可视化编辑器/, savePrice: /保存模型价格/, name: /^名称/, menu: /打开菜单/, query: /查询余额/, update: /更新余额/, create: /^\s*创建渠道\s*$/, search: /搜索提供商/, address: /留空使用默认/, key: /输入此渠道的 API 密钥/, fetch: /从上游获取/, selectAll: /全选 .* 中的模型/, plugins: /选择上游网关已安装的任务插件/, filter: /按模型名称筛选/, edit: /^\s*编辑\s*$/ }
+  : { uploadPlugin: /Upload plugin/, fetchSource: /^\s*Fetch\s*$/, upload: /^\s*Upload\s*$/, sourceUrl: /github\.com\/owner/, models: /^Models$/, pricing: "Pricing", exprMode: "Expression editor", visualMode: /Visual editor/, savePrice: /Save model prices/, name: /^Name/, menu: /Open menu/, query: /Query Balance/, update: /Update Balance/, create: /^\s*Create Channel\s*$/, search: /Search providers/, address: /Leave empty to use default/, key: /Enter API key for this channel/, fetch: /Fetch from Upstream/, selectAll: /Select all models in /, plugins: /Select the task plugins installed/, filter: /Filter by model name/, edit: /^\s*Edit\s*$/ };
 
 // The model the pricing step shows, and its official price as the plugin's
 // README gives it.
@@ -136,6 +136,12 @@ try {
   const groups = await boxes.all();
   for (const box of groups) await box.click();
   await wait(800);
+  // The plugin doesn't carry the models billed by the second (HappyWan,
+  // called in Alibaba's format): the guide says to leave them out.
+  for (const id of ["happywan"]) {
+    const box = page.getByText(id, { exact: true }).first().locator("xpath=ancestor::*[.//button[@role='checkbox'] or .//input[@type='checkbox']][1]").getByRole("checkbox").first();
+    if (await box.count()) { await box.click(); await wait(500); }
+  }
   await maskKey();
   const first = groups[0], last = groups.at(-1);
   // The rows from the first group to the last, as the buyer sees them.
@@ -166,6 +172,9 @@ try {
   // pasted in, saved.
   await page.goto(`${BASE}/models`);
   await wait(3000);
+  // The model may be on a later page: filter to it so its row is on screen.
+  await page.getByPlaceholder(UI.filter).first().fill(PRICED).catch(() => {});
+  await wait(2000);
   const row = page.getByRole("row").filter({ hasText: PRICED }).first();
   const pricing = row.getByRole("button", { name: UI.pricing, exact: true });
   await shot(page, file("pricing"), [pricing]);
@@ -205,6 +214,48 @@ try {
   const amount = dialog.getByText(/^\$\d/).first();
   if (/^\$0$/.test((await amount.innerText()).trim())) throw new Error("the balance reads $0");
   await shot(page, file("balance"), [amount], { crop: dialog });
+  await page.keyboard.press("Escape");
+  await wait(1000);
+
+  // New models later: the channel's menu, Edit, Fetch from Upstream.
+  try {
+    await page.goto(`${BASE}/channels`);
+    await wait(3000);
+    const menu2 = page.getByRole("button", { name: UI.menu }).first();
+    await menu2.click();
+    await wait(1000);
+    const edit = page.getByRole("menuitem", { name: UI.edit }).first();
+    await shot(page, file("edit"), [menu2, edit]);
+    await edit.click();
+    await wait(2500);
+    const refetch = page.getByRole("button", { name: UI.fetch }).first();
+    await refetch.scrollIntoViewIfNeeded();
+    await maskKey().catch(() => {});
+    await shot(page, file("refetch"), [refetch]);
+    await page.keyboard.press("Escape");
+    await wait(1000);
+  } catch (e) {
+    console.log(`edit step failed: ${e.message.split("\n")[0]}`);
+    await page.screenshot({ path: `${OUT}/debug-edit.png` }).catch(() => {});
+  }
+
+  // Importing the plugin again (a new version, for new video models) must
+  // replace the one installed: check New API takes it.
+  await page.goto(`${BASE}/task-plugins`);
+  await wait(3000);
+  await page.getByRole("button", { name: UI.uploadPlugin }).first().click();
+  await wait(2000);
+  const again = page.getByRole("dialog").last();
+  await again.getByPlaceholder(UI.sourceUrl).fill(SOURCE);
+  await again.getByRole("button", { name: UI.fetchSource }).click();
+  await again.locator("text=sunsiyuan_haryai").or(again.locator("text=HaryAI for New API")).first().waitFor({ timeout: 30000 });
+  await wait(1000);
+  const reup = page.waitForResponse((r) => r.url().includes("/api/plugin/task") && r.request().method() === "POST");
+  await again.getByRole("button", { name: UI.upload }).click();
+  const reBody = await (await reup).json();
+  console.log(`re-import: ${JSON.stringify(reBody).slice(0, 300)}`);
+  await wait(2000);
+  await page.screenshot({ path: `${OUT}/debug-reimport.png` });
 } catch (error) {
   await page.screenshot({ path: `${OUT}/debug.png` }).catch(() => {});
   throw error;
