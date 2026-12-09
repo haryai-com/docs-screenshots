@@ -248,8 +248,10 @@ if (newUi) {
     await wait(5000);
     await debug("manual-models");
     // 11. Step 2 lists the models read, none ticked: 全选当前, then 保存并使用.
-    const all = dialog().getByText("全选当前", { exact: true }).first();
-    await all.click();
+    // After the click it reads 取消当前: mark where it was.
+    const allText = dialog().getByText("全选当前", { exact: true }).first();
+    const all = await allText.boundingBox();
+    await allText.click();
     await wait(800);
     const save = await btn(dialog().getByText("保存并使用", { exact: true }).last());
     await shot(page, named("11", "manual-models"), [all, save], { crop: dialog() });
