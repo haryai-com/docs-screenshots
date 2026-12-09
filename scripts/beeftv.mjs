@@ -218,7 +218,7 @@ await step("draft", async () => {
 });
 
 // Getting new models, two ways that must not be mixed up (2.8+ only):
-// a manual channel (10-12) and the plugin (13-15). Fixed numbers, so a
+// a manual channel (10-12) and the plugin (13-16). Fixed numbers, so a
 // failed step above doesn't shift them.
 const named = (nn, name) => `${OUT}/${nn}-${name}.png`;
 async function openChannels() {
@@ -247,17 +247,36 @@ if (newUi) {
     await read.click();
     await wait(5000);
     await debug("manual-models");
-    // 11. Step 2 lists the models read; keep them all and save.
-    const save = dialog().getByRole("button", { name: /保存|完成|添加|确认/ }).last();
-    await shot(page, named("11", "manual-models"), [save], { crop: dialog() });
+    // 11. Step 2 lists the models read, none ticked: 全选当前, then 保存并使用.
+    const all = dialog().getByText("全选当前", { exact: true }).first();
+    await all.click();
+    await wait(800);
+    const save = dialog().getByRole("button", { name: /保存并使用/ });
+    await shot(page, named("11", "manual-models"), [all, save], { crop: dialog() });
     await save.click();
     await wait(2500);
     await debug("manual-saved");
   });
-  // 12. The manual channel's 拉取模型: this is how a manual setup gets new models.
+  // 12. The manual channel's 拉取模型: this is how a manual setup gets new
+  // models. What it opens, and where 接口格式 is (编辑), go to debug shots.
   await step("manual-fetch", async () => {
     const fetchModels = await btn(await inCard("拉取模型", MANUAL, "BeefTV 官方算力"));
     await shot(page, named("12", "manual-fetch"), [fetchModels]);
+    await fetchModels.click();
+    await wait(4000);
+    await debug("manual-fetched");
+    await page.keyboard.press("Escape");
+    await wait(800);
+    const edit = await btn(await inCard("编辑", MANUAL, "BeefTV 官方算力"));
+    await edit.click();
+    await wait(2000);
+    await debug("manual-edit");
+    for (const t of ["视频", "Seedance 2.5"]) {
+      const x = page.getByText(t, { exact: true }).last();
+      if (await x.count()) { await x.click().catch(() => {}); await wait(1500); await debug(`manual-edit-${t}`); }
+    }
+    await page.keyboard.press("Escape");
+    await wait(800);
   });
   // 13-15. The plugin: an older version installed, its card offers the
   // update; then the key again and 保存并同步模型.
@@ -294,20 +313,26 @@ if (newUi) {
     const mine = await btn(await inCard(/^更新到/, "HaryAI", "插件市场"));
     await shot(page, named("13", "plugin-update"), [mine]);
     await mine.click();
-    await wait(5000);
+    await wait(1500);
+    // 14. The update's own risk checkbox, then 确认更新.
+    await dialog().getByText("我了解风险，确认更新").click();
+    const confirm = dialog().getByRole("button", { name: /确认更新/ });
+    await shot(page, named("14", "plugin-confirm"), [dialog().getByText("我了解风险，确认更新"), confirm], { crop: dialog() });
+    await confirm.click();
+    await wait(6000);
     await debug("plugin-updated");
-    // 14. Settings: the key again, then 保存并同步模型.
+    // 15. Settings: the key again, then 保存并同步模型.
     const settings = await btn(await inCard("设置", "HaryAI", "无限星河"));
     await settings.click();
     await wait(1200);
     const keyInput = dialog().locator("input").first();
     await keyInput.fill(KEY);
     const sync = dialog().getByRole("button", { name: /保存并同步模型/ });
-    await shot(page, named("14", "plugin-resync"), [keyInput, sync], { crop: dialog() });
+    await shot(page, named("15", "plugin-resync"), [keyInput, sync], { crop: dialog() });
     await sync.click();
     const synced = dialog().getByText(/已同步/);
     await synced.waitFor({ timeout: 60000 });
-    await shot(page, named("15", "plugin-synced"), [synced], { crop: dialog() });
+    await shot(page, named("16", "plugin-synced"), [synced], { crop: dialog() });
   });
 }
 
