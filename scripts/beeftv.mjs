@@ -210,6 +210,102 @@ await step("draft", async () => {
   await wait(600);
 });
 
+// Getting new models, two ways that must not be mixed up (2.8+ only):
+// a manual channel (10-12) and the plugin (13-15). Fixed numbers, so a
+// failed step above doesn't shift them.
+const named = (nn, name) => `${OUT}/${nn}-${name}.png`;
+async function openChannels() {
+  await page.keyboard.press("Escape");
+  await wait(600);
+  await sidebar();
+  await page.locator(".app-workspace-nav-title", { hasText: /^设置$/ }).first().click();
+  await wait(1500);
+  await page.getByText("模型与渠道", { exact: true }).first().click();
+  await wait(1500);
+}
+const MANUAL = "HaryAI 手动添加";
+if (newUi) {
+  // 10. A manual channel: 添加模型服务 → 第三方模型服务, address and key, 读取模型.
+  await step("manual-connect", async () => {
+    await openChannels();
+    await page.getByText("添加模型服务", { exact: true }).first().click();
+    await wait(1500);
+    await dialog().getByText("第三方模型服务", { exact: true }).first().click();
+    await wait(800);
+    const inputs = dialog().locator("input");
+    await inputs.nth(0).fill("https://api.haryai.com/v1");
+    await inputs.nth(1).fill(KEY);
+    await inputs.nth(2).fill(MANUAL);
+    const read = dialog().getByRole("button", { name: /读取模型/ });
+    await shot(page, named("10", "manual-connect"), [inputs.nth(0), inputs.nth(1), read], { crop: dialog() });
+    await read.click();
+    await wait(5000);
+    await debug("manual-models");
+    // 11. Step 2 lists the models read; keep them all and save.
+    const save = dialog().getByRole("button", { name: /保存|完成|添加|确认/ }).last();
+    await shot(page, named("11", "manual-models"), [save], { crop: dialog() });
+    await save.click();
+    await wait(2500);
+    await debug("manual-saved");
+  });
+  // 12. The manual channel's 拉取模型: this is how a manual setup gets new models.
+  await step("manual-fetch", async () => {
+    const fetchModels = await btn(await inCard("拉取模型", MANUAL, "BeefTV 官方算力"));
+    await shot(page, named("12", "manual-fetch"), [fetchModels]);
+  });
+  // 13-15. The plugin: an older version installed, its card offers the
+  // update; then the key again and 保存并同步模型.
+  await step("plugin-update", async () => {
+    const versions = JSON.parse(execFileSync("npm", ["view", "beeftv-plugin-haryai", "versions", "--json"], { shell: true }).toString());
+    const older = versions.at(-2);
+    await page.keyboard.press("Escape");
+    await wait(600);
+    await sidebar();
+    await nav("插件").click();
+    await wait(1500);
+    const remove = await btn(await inCard("卸载", "HaryAI", "无限星河"));
+    await remove.click();
+    await wait(1000);
+    await debug("uninstall");
+    const ok = page.getByRole("button", { name: /确认|卸载|确定/ }).last();
+    if (await ok.count()) await ok.click();
+    await wait(2500);
+    await page.locator("button.collection-header-create").first().click();
+    await wait();
+    await dialog().getByRole("textbox").fill(`beeftv-plugin-haryai@${older}`);
+    await dialog().getByRole("button", { name: /下一步/ }).click();
+    await dialog().getByText("我了解风险，确认安装").waitFor({ timeout: 60000 });
+    await dialog().getByText("我了解风险，确认安装").click();
+    await dialog().getByRole("button", { name: /确认安装/ }).click();
+    await page.getByText("HaryAI", { exact: true }).first().waitFor({ timeout: 120000 });
+    await wait(2000);
+    // BeefTV checks npm for a newer version; the refresh button at the top
+    // right makes it check now.
+    if (!(await page.getByText(/^更新到/).count())) {
+      await page.locator("button.collection-header-create").first().locator("xpath=preceding-sibling::button[1]").click().catch(() => {});
+      await wait(5000);
+    }
+    await debug("plugin-old");
+    const mine = await btn(await inCard(/^更新到/, "HaryAI", "插件市场"));
+    await shot(page, named("13", "plugin-update"), [mine]);
+    await mine.click();
+    await wait(5000);
+    await debug("plugin-updated");
+    // 14. Settings: the key again, then 保存并同步模型.
+    const settings = await btn(await inCard("设置", "HaryAI", "无限星河"));
+    await settings.click();
+    await wait(1200);
+    const keyInput = dialog().locator("input").first();
+    await keyInput.fill(KEY);
+    const sync = dialog().getByRole("button", { name: /保存并同步模型/ });
+    await shot(page, named("14", "plugin-resync"), [keyInput, sync], { crop: dialog() });
+    await sync.click();
+    const synced = dialog().getByText(/已同步/);
+    await synced.waitFor({ timeout: 60000 });
+    await shot(page, named("15", "plugin-synced"), [synced], { crop: dialog() });
+  });
+}
+
 // 2.8+ has its own set beside the old one: out/beeftv/new/.
 if (newUi) {
   mkdirSync(`${OUT}/new`, { recursive: true });
