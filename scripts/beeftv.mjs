@@ -30,6 +30,13 @@ if (!version) throw new Error("BeefTV's DevTools port never opened");
 const browser = await chromium.connectOverCDP("http://127.0.0.1:9222");
 const page = browser.contexts()[0].pages()[0];
 await page.waitForTimeout(4000);
+// The app's start page, to come back out of a canvas (which has no sidebar).
+const HOME = page.url();
+async function home() {
+  await page.goto(HOME);
+  await page.waitForTimeout(3000);
+  await page.getByRole("button", { name: "稍 后" }).click({ timeout: 3000 }).catch(() => {});
+}
 
 let n = 0;
 const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
@@ -215,8 +222,7 @@ await step("draft", async () => {
 // failed step above doesn't shift them.
 const named = (nn, name) => `${OUT}/${nn}-${name}.png`;
 async function openChannels() {
-  await page.keyboard.press("Escape");
-  await wait(600);
+  await home();
   await sidebar();
   await page.locator(".app-workspace-nav-title", { hasText: /^设置$/ }).first().click();
   await wait(1500);
@@ -258,8 +264,7 @@ if (newUi) {
   await step("plugin-update", async () => {
     const versions = JSON.parse(execFileSync("npm", ["view", "beeftv-plugin-haryai", "versions", "--json"], { shell: true }).toString());
     const older = versions.at(-2);
-    await page.keyboard.press("Escape");
-    await wait(600);
+    await home();
     await sidebar();
     await nav("插件").click();
     await wait(1500);
