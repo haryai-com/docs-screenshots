@@ -251,8 +251,11 @@ if (newUi) {
     const all = dialog().getByText("全选当前", { exact: true }).first();
     await all.click();
     await wait(800);
-    const save = dialog().getByRole("button", { name: /保存并使用/ });
+    const save = await btn(dialog().getByText("保存并使用", { exact: true }).last());
     await shot(page, named("11", "manual-models"), [all, save], { crop: dialog() });
+    // Where 接口格式 lives: 高级模型设置与测试 under the list.
+    const adv = dialog().getByText("高级模型设置与测试", { exact: true }).first();
+    if (await adv.count()) { await adv.click(); await wait(1500); await debug("manual-advanced"); }
     await save.click();
     await wait(2500);
     await debug("manual-saved");
@@ -315,7 +318,8 @@ if (newUi) {
     await mine.click();
     await wait(1500);
     // 14. The update's own risk checkbox, then 确认更新.
-    await dialog().getByText("我了解风险，确认更新").click();
+    await dialog().getByRole("checkbox").first().check({ force: true }).catch(() => dialog().getByText("我了解风险，确认更新").click());
+    await wait(500);
     const confirm = dialog().getByRole("button", { name: /确认更新/ });
     await shot(page, named("14", "plugin-confirm"), [dialog().getByText("我了解风险，确认更新"), confirm], { crop: dialog() });
     await confirm.click();
