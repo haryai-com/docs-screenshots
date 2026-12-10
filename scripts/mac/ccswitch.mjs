@@ -24,6 +24,15 @@ if (process.env.MODEL && process.env.MODEL !== "any" && links["claude-desktop"])
   u.searchParams.set("model", process.env.MODEL);
   links["claude-desktop"] = u.toString();
 }
+// FLOW reimport: the first import stands for an older link (its Opus slot,
+// MiniMax-M4 today, left out), so the second, the account page's own link,
+// brings a model the first didn't have.
+const firstDesktopLink = (() => {
+  if (process.env.FLOW !== "reimport" || !links["claude-desktop"]) return links["claude-desktop"];
+  const u = new URL(links["claude-desktop"]);
+  u.searchParams.delete("opusModel");
+  return u.toString();
+})();
 const OUT = `out/ccswitch-mac/${lang}`;
 mkdirSync(OUT, { recursive: true });
 const zh = lang === "zh";
@@ -164,7 +173,7 @@ if (FLOW === "route") {
 }
 
 // Claude Desktop only through CC Switch's local route (see scripts/ccswitch.mjs).
-await importLink(links["claude-desktop"], "claude-desktop-import", false);
+await importLink(firstDesktopLink, "claude-desktop-import", false);
 click(await find(SIDEBAR_DESKTOP, { within: { ...win(), width: 200 } }));
 await sleep(1500);
 const routingTab = await find(T.routing, { within: { ...win(), height: 140 } });
@@ -189,6 +198,35 @@ shot(file("claude-desktop-route-to"), [dropdown, confirm], grow(panel(leftOf(rou
 click(confirm);
 await sleep(3000);
 await appPage("Claude Desktop", "claude-desktop-routed", T.routed);
+
+if (FLOW === "reimport") {
+  // What a buyer does when a model is added: the import link again, as the
+  // guide's first step says (switch off). Then the page as it is (one card
+  // or two, which one is routed), each line with its position in the log.
+  await importLink(links["claude-desktop"], "reimport-dialog", false);
+  click(await find(SIDEBAR_DESKTOP, { within: { ...win(), width: 200 } }));
+  await sleep(2000);
+  const lines = () => { const w = win(); return read().lines.filter((l) => l.x >= w.x && l.x < w.x + w.width && l.y >= w.y && l.y < w.y + w.height); };
+  const dump = (name) => console.log(`--- ${name} lines:\n` + lines().map((l) => `${Math.round(l.x)},${Math.round(l.y)} ${l.text}`).join("\n"));
+  look("reimport-page");
+  dump("reimport-page");
+  const routingTab = await find(T.routing, { within: { ...win(), height: 140 } });
+  click(routingTab);
+  await sleep(2000);
+  look("reimport-routing");
+  dump("reimport-routing");
+  // Back on the provider list: route to the card that isn't routed yet, by
+  // its own "Route here" button, if there is one.
+  click(await find(SIDEBAR_DESKTOP, { within: { ...win(), width: 200 } }));
+  await sleep(2000);
+  const here = await find(zh ? /路由到此/ : /Route here/, { wait: 3000 }).catch(() => null);
+  if (here) {
+    click(button(here));
+    await sleep(3000);
+    look("reimport-routed-new");
+    dump("reimport-routed-new");
+  } else console.log("--- no Route here button");
+}
 
 if (FLOW === "stack") {
   // The Claude card beside the routed one, added in CC Switch's aggregation

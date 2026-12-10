@@ -1,0 +1,43 @@
+name: mac-claude-reimport
+# What a second Claude Desktop import does in CC Switch (how a buyer gets a
+# model added after the first setup): import an older link (Opus slot left
+# out) and route to it, import the account page's link again, then look at
+# the cards and the route, press Route here on the new card if there is one,
+# and open Claude Desktop to read its model menu. One real request on the
+# demo key (about $0.003). English only.
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          brew install cliclick jakehilborn/jakehilborn/displayplacer >/dev/null
+          displayplacer "id:$(displayplacer list | awk '/Persistent screen id:/{print $4; exit}') res:1600x1200 hz:60 color_depth:7 scaling:off origin:(0,0) degree:0" || true
+          python3 -m pip install --break-system-packages -q pillow
+      - name: CC Switch
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download -R farion1231/cc-switch -p '*-macOS.zip' -D dl
+          mkdir -p apps && ditto -x -k dl/*.zip apps
+          xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" apps/*.app
+          (open apps/*.app &)
+      - name: Import, route, import again
+        timeout-minutes: 15
+        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}", FLOW: reimport }
+        run: node scripts/mac/ccswitch.mjs en
+      - name: Claude Desktop config
+        if: always()
+        run: |
+          for f in ~/Library/Application\ Support/Claude*/*.json ~/Library/Application\ Support/Claude-3p/*.json; do [ -f "$f" ] && { echo "== $f"; sed -E 's/("[^"]*(token|key|Key|Token)[^"]*" *: *")[^"]+/\1…/g' "$f" | head -c 3000; echo; }; done 2>/dev/null || true
+      - name: Claude Desktop
+        run: |
+          brew install --cask claude >/dev/null
+          xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" /Applications/Claude.app
+      - name: Menu
+        timeout-minutes: 10
+        run: node scripts/mac/claude.mjs en
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac-claude-reimport, path: out }
