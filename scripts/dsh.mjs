@@ -128,7 +128,8 @@ try {
   // available models (asks api.haryai.com/v1/models with the saved key, free).
   // The picker it opens is kept for the record (debug-picker, picker.txt),
   // then closed without Update list.
-  await page.locator("button:visible").filter({ hasText: UI.edit }).first().click({ force: true });
+  // After Save the DeepSeek card has an Edit too: HaryAI's is the last.
+  await page.locator("button:visible").filter({ hasText: UI.edit }).last().click({ force: true });
   await wait(1500);
   const customized = page.locator("summary:visible").filter({ hasText: UI.customized }).last();
   await customized.click();
