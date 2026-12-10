@@ -2,7 +2,8 @@
 // step of /docs/deepseek-harness (out/dsh/<lang>/NN-name.png): the plugin
 // added by name (installed by the workflow before dsh starts, so the dialog
 // is shot, not used), the key pasted on the HaryAI card the plugin brings to
-// Settings → Models, a HaryAI model picked under the message box. Harness
+// Settings → Models, where Fetch available models picks up new chat models
+// (Customized settings), a HaryAI model picked under the message box. Harness
 // follows the browser's language.
 //
 //   HARYAI_KEY=… node scripts/dsh.mjs <url printed by dsh web> <en|zh>
@@ -28,8 +29,8 @@ const CLAUDE = CHAT_MODELS.find((m) => m.id === "claude-haiku-5-5")?.name ?? "Cl
 mkdirSync(OUT, { recursive: true });
 // Harness's own labels in each language.
 const UI = lang === "zh"
-  ? { close: /^关闭$/, open: /^打开$/, workspace: /选择工作区/, cont: /^继续$/, more: /^更多$/, settings: /^设置$/, models: /^模型/, addProvider: /添加模型提供商/, custom: /自定义模型 API/, id: "Provider ID", name: "显示名称", address: "API 地址", key: "API 密钥", fetch: /获取可用模型/, update: /更新列表/, create: /创建提供商/, plugins: /^插件$/, addPlugin: /^添加插件$/, send: /发送消息/, install: /^安装$/, enableNow: /^立即启用$/, edit: /^编辑$/, save: /^保存$/, ok: "只回复一个词：OK", make: "用 Seedance 2.0 mini 做一个 4 秒 480p 的视频：雨里一只纸船在水面上漂，镜头贴着水面。" }
-  : { close: /^Close$/, open: /^Open$/, workspace: /Select workspace|Choose workspace/i, cont: /^Continue$/, more: /^More$/, settings: /^Settings$/, models: /^Models?\b/, addProvider: /Add model provider/i, custom: /Custom model API/i, id: "Provider ID", name: "Display name", address: "Base URL", key: "API key", fetch: /Fetch available models/i, update: /Update list/i, create: /Create provider/i, plugins: /^Plugins$/, addPlugin: /^Add plugin$/i, send: /Send message/i, install: /^Install$/, enableNow: /^Enable now$/, edit: /^Edit$/, save: /^(Save|Apply)$/, ok: "Reply with the single word OK.", make: "Make a 4 second 480p video with Seedance 2.0 mini: a paper boat drifting on water in the rain, camera low on the water." };
+  ? { close: /^关闭$/, open: /^打开$/, workspace: /选择工作区/, cont: /^继续$/, more: /^更多$/, settings: /^设置$/, models: /^模型/, addProvider: /添加模型提供商/, custom: /自定义模型 API/, id: "Provider ID", name: "显示名称", address: "API 地址", key: "API 密钥", fetch: /获取可用模型/, customized: /自定义设置/, update: /更新列表/, create: /创建提供商/, plugins: /^插件$/, addPlugin: /^添加插件$/, send: /发送消息/, install: /^安装$/, enableNow: /^立即启用$/, edit: /^编辑$/, save: /^保存$/, ok: "只回复一个词：OK", make: "用 Seedance 2.0 mini 做一个 4 秒 480p 的视频：雨里一只纸船在水面上漂，镜头贴着水面。" }
+  : { close: /^Close$/, open: /^Open$/, workspace: /Select workspace|Choose workspace/i, cont: /^Continue$/, more: /^More$/, settings: /^Settings$/, models: /^Models?\b/, addProvider: /Add model provider/i, custom: /Custom model API/i, id: "Provider ID", name: "Display name", address: "Base URL", key: "API key", fetch: /Fetch available models/i, customized: /Customized settings/i, update: /Update list/i, create: /Create provider/i, plugins: /^Plugins$/, addPlugin: /^Add plugin$/i, send: /Send message/i, install: /^Install$/, enableNow: /^Enable now$/, edit: /^Edit$/, save: /^(Save|Apply)$/, ok: "Reply with the single word OK.", make: "Make a 4 second 480p video with Seedance 2.0 mini: a paper boat drifting on water in the rain, camera low on the water." };
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome" });
 const context = await browser.newContext({ viewport: { width: VIEW.width, height: VIEW.height }, deviceScaleFactor: 2, locale: lang === "zh" ? "zh-CN" : "en-US" });
@@ -122,6 +123,32 @@ try {
   await save.click({ force: true });
   await wait(3000);
   await dump("saved");
+
+  // New chat models: Edit on HaryAI again, Customized settings, Fetch
+  // available models (asks api.haryai.com/v1/models with the saved key, free).
+  // The picker it opens is kept for the record (debug-picker, picker.txt),
+  // then closed without Update list.
+  await page.locator("button:visible").filter({ hasText: UI.edit }).first().click({ force: true });
+  await wait(1500);
+  const customized = page.locator("summary:visible").filter({ hasText: UI.customized }).last();
+  await customized.click();
+  await wait(1200);
+  const fetchModels = page.locator("button:visible").filter({ hasText: UI.fetch }).last();
+  await fetchModels.scrollIntoViewIfNeeded();
+  await wait(800);
+  const summaryBox = await customized.boundingBox();
+  const summaryShown = summaryBox && summaryBox.y >= 0 && summaryBox.y + summaryBox.height <= VIEW.height;
+  await shot(page, file("fetch-models"), summaryShown ? [customized, fetchModels] : [fetchModels]);
+  await fetchModels.click({ force: true });
+  await page.getByRole("button", { name: UI.update }).first().waitFor({ timeout: 30000 }).catch(() => {});
+  await wait(1500);
+  await dump("picker");
+  await page.screenshot({ path: `${OUT}/debug-picker.png` });
+  for (let i = 0; i < 3 && (await page.getByRole("dialog").first().isVisible().catch(() => false)); i++) {
+    await page.keyboard.press("Escape");
+    await wait(1000);
+  }
+
   await page.keyboard.press("Escape");
   await wait(1200);
 
