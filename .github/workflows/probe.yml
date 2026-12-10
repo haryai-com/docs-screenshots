@@ -16,7 +16,7 @@ jobs:
           gh release download -R farion1231/cc-switch -p '*-Windows-Portable.zip' -D dl
           mkdir -p apps/beeftv apps/ccswitch
           unzip -q dl/BeefTV-*.zip -d apps/beeftv
-          unzip -q dl/CC-Switch-*.zip -d apps/ccswitch
+          7z x -y -oapps/ccswitch dl/CC-Switch-*.zip >/dev/null
           find apps -iname '*.exe'
       - name: Probe
         shell: bash

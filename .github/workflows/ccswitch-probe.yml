@@ -13,7 +13,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}", MSYS_NO_PATHCONV: "1" }
         run: |
           gh release download -R farion1231/cc-switch -p '*-Windows-Portable.zip' -D dl
-          mkdir -p apps/ccswitch && unzip -q dl/CC-Switch-*.zip -d apps/ccswitch
+          mkdir -p apps/ccswitch && 7z x -y -oapps/ccswitch dl/CC-Switch-*.zip >/dev/null
           for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v cc-switch.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
       - name: Probe
         shell: bash
