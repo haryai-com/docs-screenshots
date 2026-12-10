@@ -18,8 +18,8 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}", MSYS_NO_PATHCONV: "1" }
         run: |
           gh release download ${{ inputs.version }} -R glanderness/BeefTV -p '*-windows-amd64.zip' -D dl
-          mkdir -p apps/beeftv && # The runner image sometimes lacks unzip: PowerShell then.
-          mkdir -p apps/beeftv && unz() { if command -v unzip >/dev/null; then unzip -q "$1" -d "$2"; else powershell -NoProfile -Command "Expand-Archive -Force -Path '$1' -DestinationPath '$2'"; fi; }
+          # The runner image sometimes lacks unzip: PowerShell then.
+          unz() { if command -v unzip >/dev/null; then unzip -q "$1" -d "$2"; else powershell -NoProfile -Command "Expand-Archive -Force -Path '$1' -DestinationPath '$2'"; fi; }
           mkdir -p apps/beeftv && unz dl/BeefTV-*.zip apps/beeftv
           for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v BeefTV.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
           powershell -NoProfile -Command "(New-Object -ComObject Shell.Application).MinimizeAll()"
