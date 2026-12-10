@@ -293,8 +293,9 @@ if (newUi) {
       await option.click();
       await wait(1200);
       console.log(`[format-picked] ${(await editor.innerText()).replace(/\s+/g, " ").slice(0, 1500)}`);
-      await shot(page, named("19", "format-pick"), [search, option], { crop: editor });
-      await editor.getByRole("button", { name: /^完\s*成$/ }).click();
+      const done = editor.getByRole("button", { name: /^完\s*成$/ });
+      await shot(page, named("19", "format-pick"), [search, option, done], { crop: editor });
+      await done.click();
       await wait(1000);
     });
     await save.click();
@@ -313,6 +314,8 @@ if (newUi) {
     await wait(800);
     // A channel's 编辑 (antd spaces two-character labels: 编 辑) has the
     // same per-model settings (模型与能力, 配置): for new models after 拉取模型.
+    // Escape closed 设置 (a modal) too: open it again.
+    if (!(await page.getByText("模型与渠道", { exact: true }).count())) await openChannels();
     const edit = await btn(await inCard(/^编\s*辑$/, MANUAL, "BeefTV 官方算力"));
     await edit.click();
     await wait(2000);
