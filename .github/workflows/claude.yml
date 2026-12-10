@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       flow:
-        description: "route (DeepSeek and MiniMax through CC Switch's route), direct (the Claude card, no route), stack (the route plus the Claude card in aggregation) or reimport (an older link routed, then the account page's link imported again: what a second import does)"
+        description: "route (DeepSeek and MiniMax through CC Switch's route), direct (the Claude card, no route), stack (the route plus the Claude card in aggregation), reimport (an older link routed, then the account page's link imported again: what a second import does) or stack-reimport (stack, then the link imported again)"
         default: route
 jobs:
   shots:

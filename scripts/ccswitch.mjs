@@ -212,7 +212,7 @@ if (FLOW === "reimport") {
   }
 }
 
-if (FLOW === "stack") {
+if (FLOW === "stack" || FLOW === "stack-reimport") {
   // The Claude card beside the routed one, added in CC Switch's aggregation:
   // the Aggregation tab, + on HaryAI Claude under Available, Switch to
   // Aggregation, then the dialog's own Switch to Aggregation.
@@ -261,6 +261,26 @@ if (FLOW === "stack") {
   await confirmStack.click();
   await wait(3000);
   await page.screenshot({ path: `${OUT}/${String(++n).padStart(2, "0")}-claude-desktop-stacked.png` });
+}
+
+if (FLOW === "stack-reimport") {
+  // The guide's recommended setup (route plus the Claude card in
+  // aggregation), then the Claude Desktop link imported again: what the
+  // Aggregation tab and the provider list show, every button with its label.
+  const text = () => page.evaluate(() => document.querySelector("main")?.innerText ?? document.body.innerText);
+  const buttons = () => page.evaluate(() => [...document.querySelectorAll("main button")].filter((b) => b.getBoundingClientRect().width).map((b) => b.innerText.trim() || b.getAttribute("aria-label") || b.title).filter(Boolean));
+  await importLink(links["claude-desktop"], "stack-reimport-dialog", false);
+  await page.getByRole("button", { name: "Claude Desktop", exact: true }).first().click();
+  await wait(2000);
+  await page.screenshot({ path: file("stack-reimport-page") });
+  console.log("--- stack-reimport-page:\n" + (await text()));
+  console.log("--- buttons:", JSON.stringify(await buttons()));
+  const tab = page.getByRole("tab", { name: /Aggregation|聚合/ }).or(page.getByRole("button", { name: /^(Aggregation|聚合)$/ })).first();
+  await tab.click();
+  await wait(2000);
+  await page.screenshot({ path: file("stack-reimport-aggregation") });
+  console.log("--- stack-reimport-aggregation:\n" + (await text()));
+  console.log("--- buttons:", JSON.stringify(await buttons()));
 }
 
 await browser.close().catch(() => {});
