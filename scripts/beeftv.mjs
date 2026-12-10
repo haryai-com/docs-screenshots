@@ -230,6 +230,8 @@ async function openChannels() {
   await wait(1500);
 }
 const MANUAL = "HaryAI 手动添加";
+// The video model whose 接口格式 the guide shows being set.
+const SEEDANCE = "doubao-seedance-2-5-260628";
 if (newUi) {
   // 10. A manual channel: 添加模型服务 → 第三方模型服务, address and key, 读取模型.
   await step("manual-connect", async () => {
@@ -264,11 +266,15 @@ if (newUi) {
       const adv = await btn(service.getByText("高级模型设置与测试", { exact: true }).first());
       await adv.click();
       await wait(1500);
-      const row = service.locator("div.rounded-md", { has: page.getByText("Seedance 2.5", { exact: true }) }).filter({ has: page.getByRole("button", { name: /配置使用/ }) }).last();
+      // The row is a div with the display name and, in a span, the id.
+      const row = service.locator("div.bg-surface-active").filter({ has: page.getByText(SEEDANCE, { exact: true }) }).first();
       await row.scrollIntoViewIfNeeded();
       await wait(500);
       const configure = row.getByRole("button", { name: /配置使用/ });
-      await shot(page, named("17", "format-open"), [adv, configure], { crop: service });
+      // 高级模型设置与测试 too when it is still in view above the row.
+      const [a, d] = [await adv.boundingBox(), await service.boundingBox()];
+      const marks = a && a.y > d.y + 40 ? [adv, configure] : [configure];
+      await shot(page, named("17", "format-open"), marks, { crop: service });
       await configure.click();
       await wait(1500);
       const editor = dialog();
@@ -305,14 +311,21 @@ if (newUi) {
     await debug("manual-fetched");
     await page.keyboard.press("Escape");
     await wait(800);
-    const edit = await btn(await inCard("编辑", MANUAL, "BeefTV 官方算力"));
+    // A channel's 编辑 (antd spaces two-character labels: 编 辑) has the
+    // same per-model settings (模型与能力, 配置): for new models after 拉取模型.
+    const edit = await btn(await inCard(/^编\s*辑$/, MANUAL, "BeefTV 官方算力"));
     await edit.click();
     await wait(2000);
-    await debug("manual-edit");
-    for (const t of ["视频", "Seedance 2.5"]) {
-      const x = page.getByText(t, { exact: true }).last();
-      if (await x.count()) { await x.click().catch(() => {}); await wait(1500); await debug(`manual-edit-${t}`); }
-    }
+    console.log(`[manual-edit] ${(await dialog().innerText()).replace(/\s+/g, " ").slice(0, 1500)}`);
+    const cfg = dialog().getByRole("button", { name: `配置模型 ${SEEDANCE}` });
+    await cfg.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(OUT, "debug-manual-edit.png") });
+    await cfg.click();
+    await wait(1500);
+    console.log(`[manual-edit-model] ${(await dialog().innerText()).replace(/\s+/g, " ").slice(0, 1000)}`);
+    await page.screenshot({ path: join(OUT, "debug-manual-edit-model.png") });
+    await page.keyboard.press("Escape");
+    await wait(600);
     await page.keyboard.press("Escape");
     await wait(800);
   });
