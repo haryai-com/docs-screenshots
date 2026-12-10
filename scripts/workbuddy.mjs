@@ -89,7 +89,9 @@ await main.waitForTimeout(2500);
 s = settings();
 await s.bringToFront();
 const dlg = s.locator(".models-settings-panel__label", { hasText: t.provider }).locator("xpath=ancestor::*[.//button[normalize-space()=\"" + t.save + "\"]][1]");
-await s.locator("button.wb-select[role=combobox]").first().click();
+// 5.12 put an Auxiliary Task Model select on the page behind the dialog:
+// the provider is the dialog's first select.
+await s.locator(".wb-modal button.wb-select[role=combobox]").first().click();
 await s.waitForTimeout(800);
 const customOpt = s.getByText(t.custom, { exact: true }).last();
 await customOpt.scrollIntoViewIfNeeded();
