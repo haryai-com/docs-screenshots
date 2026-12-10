@@ -7,6 +7,7 @@ on:
     inputs:
       app: { description: "beeftv, ccswitch or workbuddy", default: beeftv }
       minutes: { description: "how long to stay up", default: "60" }
+      wb_url: { description: "WorkBuddy installer URL (empty: the newest in winget-pkgs, which can lag; a pending winget PR has newer ones)", required: false, default: "" }
 jobs:
   explore:
     runs-on: windows-latest
@@ -24,7 +25,8 @@ jobs:
           # WorkBuddy (China edition): the installer winget's Tencent.WorkBuddy
           # points at; NSIS, per-user, silent.
           if [ "${{ inputs.app }}" = workbuddy ]; then
-            url=$(gh api repos/microsoft/winget-pkgs/contents/manifests/t/Tencent/WorkBuddy -q '[.[].name|select(test("^[0-9]"))]|sort_by(split(".")|map(tonumber))|last' | xargs -I{} gh api repos/microsoft/winget-pkgs/contents/manifests/t/Tencent/WorkBuddy/{}/Tencent.WorkBuddy.installer.yaml -H 'Accept: application/vnd.github.raw' | grep -m1 -oE 'https://[^ ]+\.exe')
+            url="${{ inputs.wb_url }}"
+            [ -n "$url" ] || url=$(gh api repos/microsoft/winget-pkgs/contents/manifests/t/Tencent/WorkBuddy -q '[.[].name|select(test("^[0-9]"))]|sort_by(split(".")|map(tonumber))|last' | xargs -I{} gh api repos/microsoft/winget-pkgs/contents/manifests/t/Tencent/WorkBuddy/{}/Tencent.WorkBuddy.installer.yaml -H 'Accept: application/vnd.github.raw' | grep -m1 -oE 'https://[^ ]+\.exe')
             echo "$url"; time curl -sSL --max-time 900 -o dl/workbuddy.exe "$url"; ls -la dl/workbuddy.exe
             # The installer starts WorkBuddy when it's done and doesn't exit
             # until then: wait for the exe instead, then close what it started.

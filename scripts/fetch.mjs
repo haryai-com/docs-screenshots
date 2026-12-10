@@ -23,6 +23,7 @@ const DIRS = {
   comfyui: "comfyui",
   newapi: "newapi",
   dsh: "dsh",
+  n8n: "n8n",
 };
 
 const args = process.argv.slice(2);

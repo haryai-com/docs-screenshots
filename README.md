@@ -33,6 +33,7 @@ when an app changes, rerun its workflow and fetch the result.
 | `newapi` | `scripts/newapi.mjs` (Linux, Chrome; New API from its official image `calciumion/new-api:latest`, SQLite, root set up by the workflow) | `newapi/<en\|zh>/` | /docs/new-api | free (model list and balance only) |
 | `clash`, `mac-clash` | `scripts/clash.mjs`, `scripts/mac/clash.mjs` | `clash/<win\|mac>/` | /zh/docs/network | free (not in fetch.mjs) |
 | `dsh`, `dsh-probe` | `scripts/dsh.mjs` (Linux, Chrome; `dsh web` from npm, plugin from npm or the `plugin_b64` input) | `dsh/<en\|zh>/` | /docs/deepseek-harness | ~$0.001 (one short chat on deepseek-flash); `generate` makes one Seedance 2.0 mini 4 s 480p clip in the zh run (~$0.05), the guide's showcase (`made` shot; the clip is copied by hand to haryai `public/docs/video/dsh/`) |
+| `n8n` | `scripts/n8n.mjs` (Linux, n8n in Docker, the node from npm; inputs `openai` and `chat` piped from haryai's `content/models.ts`, see the workflow; secret `N8N_DEMO_KEY`) | `n8n/` (English only: n8n has no other interface language) | /docs/n8n, every language | free (model lists and credential tests only) |
 | `n8n-demo` | `scripts/n8n-demo.mjs` (Linux, n8n in Docker; secret `N8N_DEMO_KEY`) | — (artifact `demo.mp4`) | n8n Creator Portal, the Verified review video (uploaded 2026-12-03) | ~$0.05 (one Seedance 2.0 mini 480p 4 s; `dry` is free) |
 
 Cost is real requests on the demo key (one short message per language). The
