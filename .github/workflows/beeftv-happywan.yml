@@ -1,0 +1,44 @@
+name: beeftv-happywan
+# What BeefTV sends for HappyWan through beeftv-plugin-haryai, installed from
+# the tarball in fixtures/happywan (not npm), against a mock of
+# api.haryai.com on the runner (scripts/beeftv-happywan.mjs). No key, no
+# request reaches HaryAI. The artifact holds out/happywan: the requests the
+# mock received, BeefTV's task records, debug shots.
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: "BeefTV release tag (e.g. v2.9.4); empty is the latest", required: false, default: "" }
+      plugin: { description: "Tarball in fixtures/happywan", required: false, default: "beeftv-plugin-haryai-0.5.0.tgz" }
+jobs:
+  run:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i playwright-core@1
+      - name: api.haryai.com is the mock
+        shell: bash
+        env: { MSYS_NO_PATHCONV: "1" }
+        run: |
+          mkdir -p mock
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=api.haryai.com" \
+            -addext "subjectAltName=DNS:api.haryai.com" -keyout mock/key.pem -out mock/cert.pem
+          powershell -NoProfile -Command "Import-Certificate -FilePath mock/cert.pem -CertStoreLocation Cert:\LocalMachine\Root | Out-Null"
+          echo "127.0.0.1 api.haryai.com" >> /c/Windows/System32/drivers/etc/hosts
+          mkdir -p pkg && tar -xzf "fixtures/happywan/${{ inputs.plugin }}" -C pkg
+      - name: BeefTV
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}", MSYS_NO_PATHCONV: "1" }
+        run: |
+          gh release download ${{ inputs.version }} -R glanderness/BeefTV -p '*-windows-amd64.zip' -D dl
+          mkdir -p apps/beeftv && unzip -q dl/BeefTV-*.zip -d apps/beeftv
+          for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v BeefTV.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
+          powershell -NoProfile -Command "(New-Object -ComObject Shell.Application).MinimizeAll()"
+      - name: Run
+        shell: bash
+        env: { MOCK_KEY: mock/key.pem, MOCK_CERT: mock/cert.pem, NODE_EXTRA_CA_CERTS: mock/cert.pem }
+        run: node scripts/beeftv-happywan.mjs apps/beeftv/BeefTV.exe "fixtures/happywan/${{ inputs.plugin }}" pkg/package
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: beeftv-happywan, path: out }
