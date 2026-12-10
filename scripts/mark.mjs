@@ -40,8 +40,10 @@ export async function around(a, b) {
 
 /** Shoot `file` with `targets` (Locators, ElementHandles or boxes) marked;
  *  with `crop` (a Locator, e.g. a dialog, or a box), only the region around it, so a
- *  small dialog isn't lost in a dimmed window. */
-export async function shot(page, file, targets = [], { crop } = {}) {
+ *  small dialog isn't lost in a dimmed window. `sides[i]` ([x, y], each 1 or
+ *  -1: right / below or left / above) sets where target i's arrow comes from,
+ *  when two arrows would start at the same place. */
+export async function shot(page, file, targets = [], { crop, sides = [] } = {}) {
   await view(page);
   let clip;
   if (crop) {
@@ -59,7 +61,7 @@ export async function shot(page, file, targets = [], { crop } = {}) {
     boxes.push(b);
   }
   await page.evaluate(
-    ({ boxes, RED, frame }) => {
+    ({ boxes, RED, frame, sides }) => {
       // Arrows start inside what the shot shows (the crop, or the window).
       const W = innerWidth, H = innerHeight, pad = 6;
       const [fx, fy, fw, fh] = frame ? [frame.x, frame.y, frame.width, frame.height] : [0, 0, W, H];
@@ -87,7 +89,7 @@ export async function shot(page, file, targets = [], { crop } = {}) {
         el("rect", { x: x0, y: y0, width: x1 - x0, height: y1 - y0, rx: 10, fill: "none", stroke: RED, "stroke-width": 4 });
         // The arrow comes from the side with more room, at a slant.
         const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-        const sx = cx < fx + fw / 2 ? 1 : -1, sy = cy < fy + fh / 2 ? 1 : -1;
+        const [sx, sy] = sides[i] ?? [cx < fx + fw / 2 ? 1 : -1, cy < fy + fh / 2 ? 1 : -1];
         const tail = [Math.min(fx + fw - 24, Math.max(fx + 24, (sx > 0 ? x1 : x0) + sx * 120)), Math.min(fy + fh - 24, Math.max(fy + 24, (sy > 0 ? y1 : y0) + sy * 90))];
         const head = [Math.min(Math.max(tail[0], x0), x1), Math.min(Math.max(tail[1], y0), y1)];
         const len = Math.hypot(head[0] - tail[0], head[1] - tail[1]) || 1;
@@ -101,7 +103,7 @@ export async function shot(page, file, targets = [], { crop } = {}) {
       });
       document.body.appendChild(svg);
     },
-    { boxes, RED, frame: clip },
+    { boxes, RED, frame: clip, sides },
   );
   await capture(page, file, clip);
   await page.evaluate(() => document.getElementById("__marks")?.remove());

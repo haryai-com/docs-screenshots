@@ -68,6 +68,15 @@ async function pickType(search, exact) {
   await wait(1500);
   return modal;
 }
+/** n8n's own prompts over the canvas (connect n8n over MCP …): skipped. */
+async function dismissNudges() {
+  for (const id of ["mcp-json-nudge-skip-button", "dialog-close-button"]) {
+    const b = page.getByTestId(id).first();
+    if (await b.isVisible().catch(() => false)) { await b.click().catch(() => {}); await wait(800); }
+  }
+  const skip = page.getByRole("button", { name: "Skip", exact: true });
+  if (await skip.isVisible().catch(() => false)) { await skip.click().catch(() => {}); await wait(800); }
+}
 const field = (modal, name) => modal.getByTestId(`parameter-input-${name}`).locator("input, textarea").first();
 
 try {
@@ -75,7 +84,10 @@ try {
   step = "install";
   await page.goto(`${BASE}/settings/community-nodes`);
   await wait(3000);
-  await page.getByTestId("empty-state").locator("button").or(page.getByRole("button", { name: "Install" })).first().click();
+  const openInstall = page.getByTestId("empty-state").locator("button").or(page.getByRole("button", { name: "Install" })).first();
+  const menuItem = page.getByRole("menuitem", { name: /Community nodes/i }).or(page.getByRole("link", { name: /Community nodes/i })).first();
+  await shot(page, file("community-nodes"), (await menuItem.isVisible()) ? [menuItem, openInstall] : [openInstall]);
+  await openInstall.click();
   const installModal = page.getByTestId("communityPackageInstall-modal");
   await installModal.waitFor();
   const name = installModal.locator("input").first();
@@ -92,7 +104,8 @@ try {
   // 2. Credentials > Create credential > HaryAI API: the key, Base URL as is.
   step = "credentials";
   const create = await newCredential();
-  await shot(page, file("credentials"), [create]);
+  const tab = page.getByRole("tab", { name: "Credentials", exact: true }).or(page.getByText("Credentials", { exact: true })).first();
+  await shot(page, file("credentials"), (await tab.isVisible()) ? [tab, create] : [create]);
   await create.click();
   step = "haryai-credential";
   const haryai = await pickType("HaryAI", /HaryAI API/);
@@ -111,6 +124,7 @@ try {
   step = "video-action";
   await page.goto(`${BASE}/workflow/new`);
   await wait(3000);
+  await dismissNudges();
   await page.getByTestId("canvas-plus-button").or(page.getByTestId("node-creator-plus-button")).first().click();
   await page.getByTestId("node-creator-search-bar").fill("HaryAI");
   await wait(1200);
@@ -145,7 +159,8 @@ try {
   await url.fill(OPENAI_BASE);
   await wait(800);
   const osave = page.getByTestId("credential-save-button");
-  await shot(page, file("openai-credential"), [okey, url, osave]);
+  // Both fields' arrows from the left and below, so they don't start together.
+  await shot(page, file("openai-credential"), [okey, url, osave], { sides: [[-1, 1], [-1, 1]] });
   await osave.click();
   await page.getByText(/Connection tested successfully|Credential successfully created/).first().waitFor({ timeout: 60_000 });
   await wait(1500);
@@ -164,11 +179,15 @@ try {
   await page.goto(`${BASE}/workflow/new`);
   await wait(3000);
   await page.keyboard.press("Escape");
+  await dismissNudges();
   await page.evaluate((text) => navigator.clipboard.writeText(text), JSON.stringify({ nodes, connections }));
   await page.mouse.click(640, 450);
   await page.keyboard.press("Control+v");
+  await wait(1500);
+  await dismissNudges();
   await page.locator('[data-test-id="canvas-node"][data-node-name="AI Agent"]').waitFor();
   await wait(1500);
+  await dismissNudges();
   await page.keyboard.press("Shift+1"); // zoom to fit
   await wait(1500);
   const plus = page.locator('[data-test-id="canvas-node-input-handle"][data-connection-type="ai_languageModel"][data-node-name="AI Agent"] [data-test-id="canvas-handle-plus"]').first();
