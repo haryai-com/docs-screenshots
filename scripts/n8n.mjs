@@ -2,7 +2,7 @@
 // step (out/n8n/NN-name.png): install n8n-nodes-haryai, the HaryAI API
 // credential, the video node and its model list (read live from the key), the
 // OpenAI credential on HaryAI's address, OpenAI Chat Model under an AI Agent,
-// Maximum Number of Tokens. Nothing is run: only model lists and the
+// Use Responses API off, Maximum Number of Tokens. Nothing is run: only model lists and the
 // credential tests, which are free.
 //
 //   HARYAI_KEY=… OPENAI_BASE=… CHAT_MODEL=… node scripts/n8n.mjs [http://localhost:5678]
@@ -212,9 +212,17 @@ try {
   await items.filter({ hasText: new RegExp(`^\\s*${CHAT_MODEL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`) }).first().click();
   await wait(1500);
 
-  // Options > Add Option > Maximum Number of Tokens, 4096.
+  // Use Responses API off (HaryAI's Responses replies lack the annotations
+  // n8n's agent reads, see n8n-demo.mjs), then Options > Add Option >
+  // Maximum Number of Tokens, 4096.
   step = "max-tokens";
-  await page.getByTestId("collection-parameter-add").or(page.getByRole("button", { name: /Add Option/i })).first().click();
+  const responses = page.getByTestId("parameter-input-responsesApiEnabled");
+  const toggle = responses.locator('[role="switch"], .el-switch').first();
+  if (await responses.isVisible().catch(() => false)) {
+    if ((await toggle.getAttribute("aria-checked")) !== "false") await toggle.click();
+    await wait(1200);
+  }
+  await page.getByTestId("collection-parameter-add").last().click();
   await wait(800);
   await popper().getByText("Maximum Number of Tokens", { exact: true }).first().click();
   await wait(800);
@@ -222,7 +230,7 @@ try {
   await tokens.fill("4096");
   await tokens.press("Tab");
   await wait(1000);
-  await shot(page, file("max-tokens"), [page.getByTestId("parameter-input-maxTokens")]);
+  await shot(page, file("max-tokens"), (await responses.isVisible().catch(() => false)) ? [toggle, page.getByTestId("parameter-input-maxTokens")] : [page.getByTestId("parameter-input-maxTokens")]);
   // What else the node asks (e.g. a Responses API switch), for the guide.
   const params = await page.locator('[data-test-id^="parameter-input-"]').evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => `${e.getAttribute("data-test-id")}: ${(e.querySelector("input")?.value ?? e.textContent).trim().slice(0, 80)}`));
   writeFileSync(`${OUT}/chat-model-params.txt`, params.join("\n"));
