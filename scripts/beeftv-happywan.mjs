@@ -249,7 +249,9 @@ await step("api-cases", async () => {
     const body = structuredClone(template);
     body.prompt = prompt;
     body.input = { ...body.input, prompt, referenceImages: [], referenceVideos: [], referenceAudios: [], ...input };
-    body.input.metadata = { ...(body.input.metadata || {}), ...metadata };
+    // BeefTV reads the operation from videoEditOperation first (the UI sends
+    // the node's, text_to_video here), so both are set.
+    body.input.metadata = { ...(body.input.metadata || {}), videoEditOperation: metadata.videoOperation, ...metadata };
     delete body.input.metadata.clientOperationId;
     body.operation = metadata.videoOperation || body.operation;
     if (body.clientOperationId) body.clientOperationId = `${body.clientOperationId}-${name}`;
