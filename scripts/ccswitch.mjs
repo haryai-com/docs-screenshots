@@ -43,7 +43,13 @@ for (let i = 0; i < 90 && !version; i++) {
 }
 if (!version) throw new Error("CC Switch's DevTools port never opened");
 const browser = await chromium.connectOverCDP("http://127.0.0.1:9222");
-const page = browser.contexts()[0].pages()[0];
+// The window's page can show up a moment after the port opens.
+let page;
+for (let i = 0; i < 60 && !page; i++) {
+  page = browser.contexts().flatMap((c) => c.pages())[0];
+  if (!page) await new Promise((r) => setTimeout(r, 1000));
+}
+if (!page) throw new Error("CC Switch's page never showed");
 const wait = (ms = 1000) => page.waitForTimeout(ms);
 await wait(4000);
 let n = 0;
