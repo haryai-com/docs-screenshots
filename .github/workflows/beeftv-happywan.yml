@@ -32,7 +32,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}", MSYS_NO_PATHCONV: "1" }
         run: |
           gh release download ${{ inputs.version }} -R glanderness/BeefTV -p '*-windows-amd64.zip' -D dl
-          mkdir -p apps/beeftv && unzip -q dl/BeefTV-*.zip -d apps/beeftv
+          mkdir -p apps/beeftv && 7z x -y -oapps/beeftv dl/BeefTV-*.zip > /dev/null
           for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v BeefTV.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
           powershell -NoProfile -Command "(New-Object -ComObject Shell.Application).MinimizeAll()"
       - name: Run

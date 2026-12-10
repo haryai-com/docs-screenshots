@@ -221,6 +221,14 @@ async function upload(file, mime, kind, extra = {}) {
 }
 
 const results = { ui: created.map((c) => ({ url: c.url, body: c.body })), cases: {} };
+// The formats a manual channel can pick for a video model (its 接口格式 list).
+await step("catalog", async () => {
+  if (!api) throw new Error("no backend call seen");
+  const res = await call("GET", "/plugins/catalog?scope=user.custom-channel&capability=video");
+  const providers = res.json?.providers || [];
+  results.catalog = providers.map((p) => ({ id: p.id, label: p.label, pluginId: p.pluginId, enabled: p.enabled }));
+  console.log("video formats for a manual channel:", JSON.stringify(results.catalog));
+});
 await step("api-cases", async () => {
   if (!api) throw new Error("no backend call seen");
   const template = created.find((c) => c.body?.input?.config)?.body;
