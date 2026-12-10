@@ -42,7 +42,12 @@ for (let i = 0; i < 90 && !version; i++) {
 }
 if (!version) throw new Error("BeefTV's DevTools port never opened");
 const browser = await chromium.connectOverCDP("http://127.0.0.1:9222");
-const page = browser.contexts()[0].pages()[0];
+let page;
+for (let i = 0; i < 60 && !page; i++) {
+  page = browser.contexts()[0]?.pages()[0];
+  if (!page) await new Promise((r) => setTimeout(r, 1000));
+}
+if (!page) throw new Error("BeefTV opened no page");
 await page.waitForTimeout(4000);
 const HOME = page.url();
 
