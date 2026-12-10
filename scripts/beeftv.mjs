@@ -255,9 +255,42 @@ if (newUi) {
     await wait(800);
     const save = await btn(dialog().getByText("保存并使用", { exact: true }).last());
     await shot(page, named("11", "manual-models"), [all, save], { crop: dialog() });
-    // Where 接口格式 lives: 高级模型设置与测试 under the list.
-    const adv = dialog().getByText("高级模型设置与测试", { exact: true }).first();
-    if (await adv.count()) { await adv.click(); await wait(1500); await debug("manual-advanced"); }
+    // 17-19. Where a model's 接口格式 is set (one video model, Seedance 2.5):
+    // 高级模型设置与测试 under the list opens a row per model; its 配置使用
+    // opens 编辑模型使用配置, whose 基本信息 tab has 接口格式 (one line and
+    // 更改 once chosen, the list of formats when not).
+    await step("format", async () => {
+      const service = dialog();
+      const adv = await btn(service.getByText("高级模型设置与测试", { exact: true }).first());
+      await adv.click();
+      await wait(1500);
+      const row = service.locator("div.rounded-md", { has: page.getByText("Seedance 2.5", { exact: true }) }).filter({ has: page.getByRole("button", { name: /配置使用/ }) }).last();
+      await row.scrollIntoViewIfNeeded();
+      await wait(500);
+      const configure = row.getByRole("button", { name: /配置使用/ });
+      await shot(page, named("17", "format-open"), [adv, configure], { crop: service });
+      await configure.click();
+      await wait(1500);
+      const editor = dialog();
+      console.log(`[format-editor] ${(await editor.innerText()).replace(/\s+/g, " ").slice(0, 1500)}`);
+      const change = editor.getByRole("button", { name: /^更\s*改$/ });
+      const label = editor.getByText("接口格式", { exact: true }).first();
+      if (await change.count()) {
+        await shot(page, named("18", "format-change"), [await around(label, change)], { crop: editor });
+        await change.click();
+        await wait(1200);
+      } else await shot(page, named("18", "format-change"), [label], { crop: editor });
+      const search = editor.getByRole("textbox", { name: "搜索接口格式" });
+      await search.fill("Volcengine Ark Seedance");
+      await wait(1200);
+      const option = editor.locator("label.choice-browser-option", { hasText: "Volcengine Ark Seedance" }).first();
+      await option.click();
+      await wait(1200);
+      console.log(`[format-picked] ${(await editor.innerText()).replace(/\s+/g, " ").slice(0, 1500)}`);
+      await shot(page, named("19", "format-pick"), [search, option], { crop: editor });
+      await editor.getByRole("button", { name: /^完\s*成$/ }).click();
+      await wait(1000);
+    });
     await save.click();
     await wait(2500);
     await debug("manual-saved");
