@@ -20,8 +20,10 @@ jobs:
           gh release download -R glanderness/BeefTV -p '*-windows-amd64.zip' -D dl
           gh release download -R farion1231/cc-switch -p '*-Windows-Portable.zip' -D dl
           mkdir -p apps/beeftv apps/ccswitch
-          unzip -q dl/BeefTV-*.zip -d apps/beeftv
-          unzip -q dl/CC-Switch-*.zip -d apps/ccswitch
+          # The runner image sometimes lacks unzip: PowerShell then.
+          unz() { if command -v unzip >/dev/null; then unzip -q "$1" -d "$2"; else powershell -NoProfile -Command "Expand-Archive -Force -Path '$1' -DestinationPath '$2'"; fi; }
+          unz dl/BeefTV-*.zip apps/beeftv
+          unz dl/CC-Switch-*.zip apps/ccswitch
           # WorkBuddy (China edition): the installer winget's Tencent.WorkBuddy
           # points at; NSIS, per-user, silent.
           if [ "${{ inputs.app }}" = workbuddy ]; then
