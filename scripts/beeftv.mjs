@@ -11,7 +11,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
-import { around, shot } from "./mark.mjs";
+import { around, shot, view } from "./mark.mjs";
 
 const exe = process.argv[2];
 const KEY = process.env.HARYAI_KEY;
@@ -71,6 +71,10 @@ async function btn(loc) {
   const b = loc.locator("xpath=ancestor-or-self::*[self::button or @role='button'][1]");
   return (await b.count()) ? b.first() : loc;
 }
+
+// The shots' viewport from the start, so boxes measured before a shot (a
+// button that changes when clicked, a menu's extent) stay where they were.
+await view(page);
 
 // First start: a guide offers itself; later.
 await page.getByRole("button", { name: "稍 后" }).click({ timeout: 8000 }).catch(() => {});

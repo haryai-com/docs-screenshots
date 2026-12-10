@@ -14,7 +14,7 @@ export const VIEW = { width: 1280, height: 900, deviceScaleFactor: 2, mobile: fa
 // One DevTools session per page: an app with two windows (WorkBuddy's
 // settings) shoots both.
 const sessions = new WeakMap();
-async function view(page) {
+export async function view(page) {
   if (!sessions.has(page)) sessions.set(page, await page.context().newCDPSession(page));
   const session = sessions.get(page);
   const now = await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]);
