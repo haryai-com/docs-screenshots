@@ -1,0 +1,46 @@
+name: n8n
+# Marked screenshots of the /docs/n8n guide (scripts/n8n.mjs) on a fresh
+# self-hosted n8n: the community node installed from npm, the HaryAI API
+# credential, the video node and its model list, the OpenAI credential on
+# HaryAI's address, OpenAI Chat Model under an AI Agent and its Maximum
+# Number of Tokens. English only: n8n ships no other interface language.
+# Nothing is run: model lists and the free credential tests only. The
+# artifact holds out/n8n/*.png.
+#
+# The inputs are the site's values (haryai src/content/models.ts); pipe them
+# in, never type them:
+#   gh workflow run n8n.yml -f openai="$(…HARYAI_GATEWAY.openai)" -f chat="$(…CHAT_MODELS[0].id)"
+on:
+  workflow_dispatch:
+    inputs:
+      openai: { required: true, description: "The gateway's OpenAI address (HARYAI_GATEWAY.openai)" }
+      chat: { required: true, description: "The chat model to pick in OpenAI Chat Model (CHAT_MODELS[0].id)" }
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i playwright-core@1
+      - name: n8n
+        # n8n installs only verified packages unless N8N_UNVERIFIED_PACKAGES_ENABLED
+        # is true, which a package under review needs (as self-hosted n8n allows).
+        run: |
+          docker run -d --name n8n -p 5678:5678 \
+            -e N8N_SECURE_COOKIE=false -e N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE=true -e N8N_UNVERIFIED_PACKAGES_ENABLED=true \
+            -e N8N_DIAGNOSTICS_ENABLED=false -e N8N_PERSONALIZATION_ENABLED=false \
+            n8nio/n8n:latest
+          for i in $(seq 90); do curl -sf localhost:5678/healthz/readiness && curl -sf localhost:5678/rest/settings >/dev/null && break; sleep 2; done
+          docker exec n8n n8n --version
+      - name: Shots
+        env:
+          HARYAI_KEY: "${{ secrets.N8N_DEMO_KEY }}"
+          OPENAI_BASE: "${{ inputs.openai }}"
+          CHAT_MODEL: "${{ inputs.chat }}"
+        run: node scripts/n8n.mjs
+      - if: always()
+        run: mkdir -p out && docker logs n8n > out/n8n.log 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: n8n, path: out }
