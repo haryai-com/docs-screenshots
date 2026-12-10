@@ -139,6 +139,15 @@ try {
   await wait(800);
   const summaryBox = await customized.boundingBox();
   const summaryShown = summaryBox && summaryBox.y >= 0 && summaryBox.y + summaryBox.height <= VIEW.height;
+  // The saved key shows its first and last characters: the same mask as the key shot.
+  await page.evaluate(([head, tail, m]) => {
+    for (const el of document.querySelectorAll("input")) {
+      for (const attr of ["value", "placeholder"]) {
+        const v = el[attr] ?? "";
+        if (v && (v.startsWith(head) || v.endsWith(tail))) el[attr] = m;
+      }
+    }
+  }, [KEY.slice(0, 5), KEY.slice(-4), masked]);
   await shot(page, file("fetch-models"), summaryShown ? [customized, fetchModels] : [fetchModels]);
   await fetchModels.click({ force: true });
   await page.getByRole("button", { name: UI.update }).first().waitFor({ timeout: 30000 }).catch(() => {});
