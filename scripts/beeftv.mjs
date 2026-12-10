@@ -192,8 +192,8 @@ await step("pick-model", async () => {
   await wait(3000);
   await page.getByText(/^(Seedance 2\.5|HappyWan)/).last().click();
   await wait(1000);
-  const last = (await page.getByText(/^HappyWan$/).count()) ? page.getByText(/^HappyWan$/).last() : page.getByText(/^Seedance 2\.5 Unlock$/).last();
-  const menu = await around(page.getByText("默认供应商", { exact: true }).last(), last);
+  // The whole menu: the nearest box around 默认供应商 that holds the models.
+  const menu = page.getByText("默认供应商", { exact: true }).last().locator("xpath=ancestor::*[.//*[normalize-space(text())='Seedance 2.0']][1]");
   await shot(page, file("pick-model"), [menu]);
   await page.keyboard.press("Escape");
   await wait(600);
@@ -253,14 +253,14 @@ if (newUi) {
     await read.click();
     await wait(5000);
     await debug("manual-models");
-    // 11. Step 2 lists the models read, none ticked: 全选当前, then 保存并使用.
-    // After the click it reads 取消当前: mark where it was.
+    // 11. Step 2 lists the models read, none ticked: 全选当前, then (after
+    // the formats) 保存并使用. Shot before the click, which turns the
+    // button into 取消当前 and shifts the row.
     const allText = dialog().getByText("全选当前", { exact: true }).first();
-    const all = await allText.boundingBox();
+    const save = await btn(dialog().getByText("保存并使用", { exact: true }).last());
+    await shot(page, named("11", "manual-models"), [allText, save], { crop: dialog() });
     await allText.click();
     await wait(800);
-    const save = await btn(dialog().getByText("保存并使用", { exact: true }).last());
-    await shot(page, named("11", "manual-models"), [all, save], { crop: dialog() });
     // 17-19. Where a model's 接口格式 is set (one video model, Seedance 2.5):
     // 高级模型设置与测试 under the list opens a row per model; its 配置使用
     // opens 编辑模型使用配置, whose 基本信息 tab has 接口格式 (one line and
