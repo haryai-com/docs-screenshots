@@ -148,7 +148,10 @@ if (await old.count()) {
 // The + after the last marketplace tab.
 const lastTab = main.getByText("codebuddy-plugins-official", { exact: true });
 const tb = await lastTab.boundingBox();
-const plus = { x: tb.x + tb.width + 40, y: tb.y - 4, width: 26, height: tb.height + 8 };
+// 5.12 moved the + to the right end of the marketplace row: the rightmost
+// button level with the tabs.
+const rowButtons = await main.locator("button").evaluateAll((els, y) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && Math.abs(r.y + r.height / 2 - y) < 14).map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height })), tb.y + tb.height / 2);
+const plus = rowButtons.sort((a, b) => b.x - a.x)[0];
 await shot(main, file("plugins"), [await main.getByText(t.plugins, { exact: true }).first().boundingBox(), plus]);
 await main.mouse.click(plus.x + 13, plus.y + plus.height / 2);
 await main.waitForTimeout(1200);
