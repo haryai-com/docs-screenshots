@@ -97,4 +97,12 @@ group), `TUNNEL_PASS` (the `explore` probe only). The key's original is
 `probe`, `explore`, `ccswitch-probe`, `mac-probe`, `mac-codex-probe`,
 `mac-claude-probe`, `claude-probe`: one-off looks at a new app (what it shows,
 what it writes), kept as starting points for the next one. `mac-codex-probe`
-sends one message.
+sends one message (`-f message=0`: none, free).
+
+`claude -f flow=reimport` / `stack-reimport` (Windows, 2026-12-10, CC Switch
+4.0.52): what a second Claude Desktop import does, for /docs/claude-desktop's
+"new model" answer. It adds a second HaryAI card (not a replacement); the new
+card takes over by Route here (routing) or Set as default in its ⋯ menu
+(aggregation), the old one goes by Delete in its ⋯ menu, and Claude Desktop's
+menu then has the model the first import lacked. `mac-claude-reimport` is the
+same on macOS (routing only), not yet run (macOS runners were short).
