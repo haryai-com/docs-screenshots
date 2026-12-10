@@ -206,8 +206,9 @@ try {
   await wait(3000);
   const items = page.getByTestId("rlc-item");
   await items.first().waitFor();
-  const dropdown = page.locator('[data-test-id="resource-locator-dropdown"]:visible, .el-popper:visible').filter({ has: items.first() }).last();
-  await shot(page, file("chat-models"), [credential, dropdown]);
+  // What the list offers (written out for the guide's wording).
+  writeFileSync(`${OUT}/chat-model-list.txt`, (await items.evaluateAll((els) => els.map((e) => e.textContent.trim()))).join("\n"));
+  await shot(page, file("chat-models"), [credential, page.getByTestId("resource-locator-model").getByTestId("rlc-input-container")]);
   await items.filter({ hasText: new RegExp(`^\\s*${CHAT_MODEL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`) }).first().click();
   await wait(1500);
 
