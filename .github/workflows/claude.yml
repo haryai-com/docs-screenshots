@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       flow:
-        description: "route (DeepSeek and MiniMax through CC Switch's route), direct (the Claude card, no route) or stack (the route plus the Claude card in aggregation)"
+        description: "route (DeepSeek and MiniMax through CC Switch's route), direct (the Claude card, no route), stack (the route plus the Claude card in aggregation) or reimport (an older link routed, then the account page's link imported again: what a second import does)"
         default: route
 jobs:
   shots:
@@ -41,6 +41,11 @@ jobs:
         shell: bash
         env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}", FLOW: "${{ inputs.flow }}" }
         run: node scripts/ccswitch.mjs apps/ccswitch/cc-switch.exe ${{ matrix.lang }}
+      - name: Claude Desktop config
+        if: always()
+        shell: bash
+        run: |
+          for f in "$APPDATA"/Claude*/*.json "$LOCALAPPDATA"/Claude*/*.json; do [ -f "$f" ] && { echo "== $f"; sed -E 's/("[^"]*([Tt]oken|[Kk]ey)[^"]*" *: *")[^"]+/\1…/g' "$f" | head -c 3000; echo; }; done; true
       - name: Claude Desktop
         shell: pwsh
         run: |

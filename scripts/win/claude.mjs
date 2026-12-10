@@ -65,7 +65,7 @@ const frame = { x: w.x + 8, y: w.y, width: w.width - 16, height: w.height - 8 };
 shot(file("claude-answer"), [grow(around(...answer), 4), model], frame);
 // The model menu, opened from the model's name (every model the import put
 // there: the aggregation's Claude models under the routed ones).
-if (process.env.FLOW === "direct" || process.env.FLOW === "stack") {
+if (process.env.FLOW === "direct" || process.env.FLOW === "stack" || process.env.FLOW === "reimport") {
   click(model);
   await sleep(1500);
   log("menu", read().lines.filter((l) => l.x > w.x + 300).map((l) => l.text).join(" / ").slice(0, 400));

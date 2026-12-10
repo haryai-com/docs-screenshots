@@ -22,6 +22,15 @@ const links = JSON.parse(process.env.CCSWITCH_LINKS ?? "{}");
 if (!exe || !links.codex) throw new Error("usage: CCSWITCH_LINKS=… node scripts/ccswitch.mjs <cc-switch.exe> <en|zh>");
 const OUT = `out/ccswitch/${lang}`;
 const FLOW = process.env.FLOW || "route";
+// FLOW reimport: the first Claude Desktop import stands for an older link
+// (its Opus slot, MiniMax-M4 today, left out), so the second, the account
+// page's own link, brings a model the first didn't have.
+const firstDesktopLink = (() => {
+  if (FLOW !== "reimport") return links["claude-desktop"];
+  const u = new URL(links["claude-desktop"]);
+  u.searchParams.delete("opusModel");
+  return u.toString();
+})();
 /** What a provider card says when it is the one in use. */
 const IN_USE = lang === "zh" ? "使用中" : "In use";
 mkdirSync(OUT, { recursive: true });
@@ -137,7 +146,7 @@ if (FLOW === "route") {
 // after import fails silently ("switch Claude Desktop to the routing mode
 // first", CC Switch 4.0.44's log). So: import without switching, then the
 // Routing tab, Start routing, route to HaryAI.
-await importLink(links["claude-desktop"], "claude-desktop-import", false);
+await importLink(firstDesktopLink, "claude-desktop-import", false);
 await page.getByRole("button", { name: "Claude Desktop", exact: true }).first().click();
 await wait(1500);
 const routing = page.getByRole("tab", { name: /Routing|路由/ }).or(page.getByRole("button", { name: /^(Routing|路由)$/ })).first();
@@ -158,6 +167,35 @@ await shot(page, file("claude-desktop-route-to"), [routeTo, confirmRouting], { c
 await confirmRouting.click();
 await wait(3000);
 await shot(page, file("claude-desktop-routed"), [await smallest("HaryAI", "haryai.com")], { crop: { x: 0, y: 0, width: 1280, height: 400 } });
+
+if (FLOW === "reimport") {
+  // What a buyer does when a model is added: the import link again, as the
+  // guide's first step says (switch off). Then the page as it is: how many
+  // HaryAI cards, which one is routed, the Routing tab; then Route here on a
+  // card that offers it.
+  const text = () => page.evaluate(() => document.querySelector("main")?.innerText ?? document.body.innerText);
+  await importLink(links["claude-desktop"], "reimport-dialog", false);
+  await page.getByRole("button", { name: "Claude Desktop", exact: true }).first().click();
+  await wait(2000);
+  await page.screenshot({ path: file("reimport-page") });
+  console.log("--- reimport-page:\n" + (await text()));
+  console.log("--- buttons:", JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("main button")].filter((b) => b.getBoundingClientRect().width).map((b) => b.innerText.trim() || b.getAttribute("aria-label") || b.title).filter(Boolean))));
+  await page.getByRole("tab", { name: /Routing|路由/ }).or(page.getByRole("button", { name: /^(Routing|路由)$/ })).first().click();
+  await wait(2000);
+  await page.screenshot({ path: file("reimport-routing") });
+  console.log("--- reimport-routing:\n" + (await text()));
+  await page.getByRole("button", { name: "Claude Desktop", exact: true }).first().click();
+  await wait(2000);
+  const here = page.getByRole("button", { name: /Route here|路由到此/ });
+  console.log("--- Route here buttons:", await here.count());
+  if (await here.count()) {
+    await here.first().click({ force: true });
+    await wait(3000);
+    if (await dialog().isVisible().catch(() => false)) { console.log("--- dialog:", await dialog().innerText()); await page.screenshot({ path: file("reimport-route-dialog") }); await dialog().getByRole("button").last().click(); await wait(3000); }
+    await page.screenshot({ path: file("reimport-routed-new") });
+    console.log("--- reimport-routed-new:\n" + (await text()));
+  }
+}
 
 if (FLOW === "stack") {
   // The Claude card beside the routed one, added in CC Switch's aggregation:
