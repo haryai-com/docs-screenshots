@@ -68,6 +68,17 @@ const html = await page.evaluate(() => [...document.querySelectorAll("[role=menu
 writeFileSync("out/codex-probe/menu.html", html);
 console.log("== html", html.length);
 await page.screenshot({ path: "out/codex-probe/devtools-menu.png" });
+// The model list itself: hovered and clicked, then every open popover's text
+// and every model-looking line on the page.
+const pick = page.locator('[aria-label="Select model"]').last();
+await pick.hover().catch(() => {});
+await sleep(2000);
+await pick.click().catch(() => {});
+await sleep(2500);
+console.log("== popovers:", await page.evaluate(() => [...document.querySelectorAll("[popover]")].filter((e) => e.matches(":popover-open")).map((e) => e.innerText.replace(/\s+/g, " ").slice(0, 600)).join("\n---\n")));
+console.log("== model-looking text:", await page.evaluate(() => (document.body.innerText.match(/(deepseek|MiniMax|claude|gpt)-[\w.-]+/gi) ?? []).join(" ")));
+await page.screenshot({ path: "out/codex-probe/devtools-model-list.png" });
+if (process.env.MESSAGE === "0") { await browser.close().catch(() => {}); process.exit(0); }
 
 // One short message (the user agreed to this one paid request): does it reach
 // HaryAI, and does an answer come back?

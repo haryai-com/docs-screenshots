@@ -2,7 +2,12 @@ name: mac-codex-probe
 # Does the ChatGPT desktop app's Codex run on HaryAI's config without a
 # ChatGPT sign-in? CC Switch imports HaryAI first (scripts/mac/ccswitch.mjs),
 # then the app opens and the screen is kept every few seconds.
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: "1 sends one short message (about $0.003); 0 stops after the model menu (free)"
+        default: "1"
 jobs:
   probe:
     runs-on: macos-latest
@@ -33,7 +38,11 @@ jobs:
           npm i --no-save playwright-core@1 >/dev/null
           ls /Applications | grep -i chat
           xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" /Applications/ChatGPT.app
-          node scripts/mac/codex-probe.mjs
+          MESSAGE="${{ inputs.message }}" node scripts/mac/codex-probe.mjs
+      - name: Codex CLI catalog
+        if: always()
+        run: |
+          npm i -g @openai/codex >/dev/null 2>&1 && codex --version && codex debug models 2>&1 | python3 -c "import json,sys;d=json.load(sys.stdin);print([m.get('slug') for m in d.get('models',d if isinstance(d,list) else [])])" || true
       - name: Codex logs
         if: always()
         run: |
