@@ -209,6 +209,8 @@ async function call(method, path, body, isForm) {
     const res = await fetch(base + path, { method, headers: h, body: payload, credentials: "include" });
     const text = await res.text();
     let json; try { json = JSON.parse(text); } catch { json = text; }
+    // BeefTV wraps its answers: {code: 0, data: …}.
+    if (json && typeof json === "object" && "code" in json && "data" in json) json = json.code === 0 ? json.data : { error: json };
     return { status: res.status, json };
   }, { base: api.base, headers: api.headers, method, path, body, isForm });
 }
@@ -270,6 +272,14 @@ await step("api-cases", async () => {
   }
 });
 
+// BeefTV's own records of every task, the UI's included.
+await step("task-list", async () => {
+  await wait(5000);
+  const res = await call("GET", "/tasks?limit=20");
+  results.tasks = res.json;
+  const list = res.json?.tasks || res.json || [];
+  for (const t of Array.isArray(list) ? list : []) console.log(`task ${t.id} ${t.operation} ${t.status} ${JSON.stringify(t.error || t.errorMessage || "").slice(0, 300)}`);
+});
 writeFileSync(join(OUT, "tasks.json"), JSON.stringify(results, null, 2));
 const creates = mock.records.filter((r) => r.method === "POST" && r.path.includes("video-synthesis"));
 console.log(`${creates.length} HappyWan create requests reached the mock`);
