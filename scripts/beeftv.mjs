@@ -312,23 +312,13 @@ if (newUi) {
     await debug("manual-fetched");
     await page.keyboard.press("Escape");
     await wait(800);
-    // A channel's 编辑 (antd spaces two-character labels: 编 辑) has the
-    // same per-model settings (模型与能力, 配置): for new models after 拉取模型.
-    // Escape closed 设置 (a modal) too: open it again.
+    // A third-party channel's 编辑 opens the same dialog at 选择模型, with
+    // 高级模型设置与测试 under the list: new models get their 接口格式 there.
     if (!(await page.getByText("模型与渠道", { exact: true }).count())) await openChannels();
     const edit = await btn(await inCard(/^编\s*辑$/, MANUAL, "BeefTV 官方算力"));
     await edit.click();
     await wait(2000);
     console.log(`[manual-edit] ${(await dialog().innerText()).replace(/\s+/g, " ").slice(0, 1500)}`);
-    const cfg = dialog().getByRole("button", { name: `配置模型 ${SEEDANCE}` });
-    await cfg.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: join(OUT, "debug-manual-edit.png") });
-    await cfg.click();
-    await wait(1500);
-    console.log(`[manual-edit-model] ${(await dialog().innerText()).replace(/\s+/g, " ").slice(0, 1000)}`);
-    await page.screenshot({ path: join(OUT, "debug-manual-edit-model.png") });
-    await page.keyboard.press("Escape");
-    await wait(600);
     await page.keyboard.press("Escape");
     await wait(800);
   });
