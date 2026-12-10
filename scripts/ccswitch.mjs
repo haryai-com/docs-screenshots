@@ -275,12 +275,38 @@ if (FLOW === "stack-reimport") {
   await page.screenshot({ path: file("stack-reimport-page") });
   console.log("--- stack-reimport-page:\n" + (await text()));
   console.log("--- buttons:", JSON.stringify(await buttons()));
-  const tab = page.getByRole("tab", { name: /Aggregation|聚合/ }).or(page.getByRole("button", { name: /^(Aggregation|聚合)$/ })).first();
-  await tab.click();
-  await wait(2000);
-  await page.screenshot({ path: file("stack-reimport-aggregation") });
-  console.log("--- stack-reimport-aggregation:\n" + (await text()));
+  // CC Switch 4.0.52 (2026-12-10): the page opens on Aggregation, the old
+  // HaryAI card stays the default, the new one sits under Available
+  // ("Needs routing", Add). Make the new card the default provider, then
+  // delete the old one.
+  await page.getByRole("button", { name: /^(Default provider|默认供应商)$/ }).first().click();
+  await wait(1500);
+  console.log("--- default picker:", await page.evaluate(() => [...document.querySelectorAll("[role=dialog],[role=listbox],[role=menu],[popover]")].filter((e) => e.getBoundingClientRect().width).map((e) => e.innerText.replace(/\s+/g, " ").slice(0, 600)).join(" || ")));
+  console.log("--- options:", JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("[role=option],[role=menuitem],[role=menuitemradio],[role=radio]")].map((e) => (e.innerText || e.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim()))));
+  await page.screenshot({ path: file("stack-reimport-default-picker") });
+  const opts = page.locator("[role=option],[role=menuitemradio],[role=radio],[role=menuitem]").filter({ hasText: /^\s*H?\s*HaryAI(?! Claude)/ });
+  console.log("--- HaryAI options:", await opts.count());
+  if (await opts.count()) {
+    await opts.last().click();
+    await wait(2000);
+    if (await dialog().isVisible().catch(() => false)) { console.log("--- dialog:", await dialog().innerText()); await page.screenshot({ path: file("stack-reimport-default-dialog") }); await dialog().getByRole("button").last().click(); await wait(3000); }
+  }
+  await page.keyboard.press("Escape").catch(() => {});
+  await wait(1000);
+  await page.screenshot({ path: file("stack-reimport-new-default") });
+  console.log("--- stack-reimport-new-default:\n" + (await text()));
   console.log("--- buttons:", JSON.stringify(await buttons()));
+  // The old HaryAI card: the last "More actions for HaryAI" (not HaryAI Claude).
+  await page.getByRole("button", { name: /^(More actions for HaryAI|HaryAI 的更多操作)$/ }).last().click();
+  await wait(1200);
+  const del = page.getByRole("menuitem", { name: /Delete|删除/ }).first();
+  if (await del.count()) {
+    await del.click();
+    await wait(1500);
+    if (await dialog().isVisible().catch(() => false)) { console.log("--- delete dialog:", await dialog().innerText()); await dialog().getByRole("button").last().click(); await wait(3000); }
+  }
+  await page.screenshot({ path: file("stack-reimport-after-delete") });
+  console.log("--- stack-reimport-after-delete:\n" + (await text()));
 }
 
 await browser.close().catch(() => {});
