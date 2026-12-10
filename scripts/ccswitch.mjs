@@ -176,9 +176,9 @@ await shot(page, file("claude-desktop-routed"), [await smallest("HaryAI", "harya
 
 if (FLOW === "reimport") {
   // What a buyer does when a model is added: the import link again, as the
-  // guide's first step says (switch off). Then the page as it is: how many
-  // HaryAI cards, which one is routed, the Routing tab; then Route here on a
-  // card that offers it.
+  // guide's first step says (switch off). Then the page as it is (how many
+  // HaryAI cards, which one is routed), Route here on the new card, and
+  // Delete on the old one.
   const text = () => page.evaluate(() => document.querySelector("main")?.innerText ?? document.body.innerText);
   await importLink(links["claude-desktop"], "reimport-dialog", false);
   await page.getByRole("button", { name: "Claude Desktop", exact: true }).first().click();
@@ -186,20 +186,29 @@ if (FLOW === "reimport") {
   await page.screenshot({ path: file("reimport-page") });
   console.log("--- reimport-page:\n" + (await text()));
   console.log("--- buttons:", JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("main button")].filter((b) => b.getBoundingClientRect().width).map((b) => b.innerText.trim() || b.getAttribute("aria-label") || b.title).filter(Boolean))));
-  await page.getByRole("tab", { name: /Routing|路由/ }).or(page.getByRole("button", { name: /^(Routing|路由)$/ })).first().click();
-  await wait(2000);
-  await page.screenshot({ path: file("reimport-routing") });
-  console.log("--- reimport-routing:\n" + (await text()));
-  await page.getByRole("button", { name: "Claude Desktop", exact: true }).first().click();
-  await wait(2000);
+  // Two HaryAI cards after the second import (CC Switch 4.0.52, 2026-12-10):
+  // the old one routed, the new one offering Route here (the Official card
+  // offers it too, so the last one is the new card's).
   const here = page.getByRole("button", { name: /Route here|路由到此/ });
   console.log("--- Route here buttons:", await here.count());
-  if (await here.count()) {
-    await here.first().click({ force: true });
-    await wait(3000);
-    if (await dialog().isVisible().catch(() => false)) { console.log("--- dialog:", await dialog().innerText()); await page.screenshot({ path: file("reimport-route-dialog") }); await dialog().getByRole("button").last().click(); await wait(3000); }
-    await page.screenshot({ path: file("reimport-routed-new") });
-    console.log("--- reimport-routed-new:\n" + (await text()));
+  await here.last().click({ force: true });
+  await wait(3000);
+  if (await dialog().isVisible().catch(() => false)) { console.log("--- dialog:", await dialog().innerText()); await page.screenshot({ path: file("reimport-route-dialog") }); await dialog().getByRole("button").last().click(); await wait(3000); }
+  await page.screenshot({ path: file("reimport-routed-new") });
+  console.log("--- reimport-routed-new:\n" + (await text()));
+  // The old card's menu: what it offers (Delete?), then Delete on it.
+  const more = page.getByRole("button", { name: /More actions for HaryAI|HaryAI 的更多操作/ });
+  await more.first().click();
+  await wait(1200);
+  console.log("--- old card menu:", await page.evaluate(() => [...document.querySelectorAll("[role=menu] [role=menuitem],[role=menuitem]")].map((e) => e.innerText.trim()).join(" | ")));
+  await page.screenshot({ path: file("reimport-old-menu") });
+  const del = page.getByRole("menuitem", { name: /Delete|删除/ }).first();
+  if (await del.count()) {
+    await del.click();
+    await wait(1500);
+    if (await dialog().isVisible().catch(() => false)) { console.log("--- delete dialog:", await dialog().innerText()); await page.screenshot({ path: file("reimport-delete-dialog") }); await dialog().getByRole("button").last().click(); await wait(3000); }
+    await page.screenshot({ path: file("reimport-after-delete") });
+    console.log("--- reimport-after-delete:\n" + (await text()));
   }
 }
 
