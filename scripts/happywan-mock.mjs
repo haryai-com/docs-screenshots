@@ -26,7 +26,11 @@ export async function startMock({ key, cert, out, models, clip }) {
       const record = { n: ++n, method: req.method, path: url.pathname, headers, body };
       records.push(record);
       writeFileSync(join(out, `${String(n).padStart(3, "0")}-${req.method}-${url.pathname.replace(/[^a-z0-9]+/gi, "_").slice(0, 60)}.json`), JSON.stringify(record, null, 2));
-      const json = (status, value) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(value)); };
+      // The gateway answers browsers' preflights (the plugin's /v1/models call
+      // runs in BeefTV's webview).
+      const cors = { "access-control-allow-origin": req.headers.origin || "*", "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "GET, POST, OPTIONS" };
+      if (req.method === "OPTIONS") { res.writeHead(204, cors); return res.end(); }
+      const json = (status, value) => { res.writeHead(status, { "content-type": "application/json", ...cors }); res.end(JSON.stringify(value)); };
       if (req.method === "GET" && url.pathname === "/v1/models") return json(200, { object: "list", data: models });
       if (req.method === "POST" && url.pathname === "/api/v1/services/aigc/video-generation/video-synthesis") {
         const id = `mock-${++tasks}`;

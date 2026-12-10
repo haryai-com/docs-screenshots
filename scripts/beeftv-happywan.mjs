@@ -176,14 +176,14 @@ await step("ui-generate", async () => {
   if (!picked) await entries.last().click();
   await wait(1500);
   await debug("model-picked");
-  const box = page.locator("textarea").last();
+  // The prompt box (a contenteditable labelled 视频提示词), then the round
+  // submit button at the composer's corner.
+  const box = page.getByLabel(/提示词$/).last();
   await box.click();
-  await box.fill("A red kite over a beach at sunset");
+  await page.keyboard.type("A red kite over a beach at sunset");
   await wait(800);
   await debug("prompt");
-  const go = page.getByRole("button", { name: /^(生成|开始生成|生成视频)$/ }).last();
-  if (await go.count()) await go.click();
-  else await page.keyboard.press("Control+Enter");
+  await page.locator("button.canvas-node-composer-submit").last().click();
   for (let i = 0; i < 60 && !mock.records.some((r) => r.method === "POST" && r.path.includes("video-synthesis")); i++) await wait(1000);
   await wait(8000);
   await debug("ui-generated");
@@ -225,6 +225,7 @@ const results = { ui: created.map((c) => ({ url: c.url, body: c.body })), cases:
 await step("catalog", async () => {
   if (!api) throw new Error("no backend call seen");
   const res = await call("GET", "/plugins/catalog?scope=user.custom-channel&capability=video");
+  console.log("catalog:", res.status, JSON.stringify(res.json).slice(0, 400));
   const providers = res.json?.providers || [];
   results.catalog = providers.map((p) => ({ id: p.id, label: p.label, pluginId: p.pluginId, enabled: p.enabled }));
   console.log("video formats for a manual channel:", JSON.stringify(results.catalog));
