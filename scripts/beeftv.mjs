@@ -96,9 +96,9 @@ await sidebar();
 // a default that fails is tested once more on OpenAI Chat Completions.
 // Out: out/chat/results.json and shots, the key replaced by <key>.
 if (process.env.CHAT_CHECK) {
-  // "send:<model>,<model>" tests only those models.
+  // "send:<model>,<model>" tests only those models; send1 without the retry.
   const [mode, only] = process.env.CHAT_CHECK.split(":");
-  await chatCheck(mode === "send", only?.split(","));
+  await chatCheck(mode.startsWith("send"), only?.split(","), mode !== "send1");
   await browser.close().catch(() => {});
   try { execFileSync("taskkill", ["/F", "/T", "/PID", String(app.pid)], { stdio: "ignore" }); } catch {}
   process.exit(0);
@@ -419,7 +419,7 @@ try { execFileSync("taskkill", ["/F", "/T", "/PID", String(app.pid)], { stdio: "
 console.log(`${n} screenshots in ${OUT}`);
 process.exit(0);
 
-async function chatCheck(send, only) {
+async function chatCheck(send, only, retry = true) {
   const DIR = "out/chat";
   mkdirSync(DIR, { recursive: true });
   const MODELS = only || ["claude-haiku-5-5", "gpt-6-luna", "deepseek-flash", "MiniMax-M4"];
@@ -494,7 +494,7 @@ async function chatCheck(send, only) {
           return out;
         };
         r.test = await runTest("test");
-        if (!r.test.ok) {
+        if (!r.test.ok && retry) {
           // Once more on OpenAI Chat Completions (更改, search, pick).
           await editor.getByRole("button", { name: /^更\s*改$/ }).click();
           await wait(1200);

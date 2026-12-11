@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version: { description: "BeefTV release tag (e.g. v2.8.5); empty is the latest", required: false, default: "" }
-      chat_check: { description: "look: chat models' default 接口格式 in a manual channel (free); send: also one 生成测试 each (~$0.01), send:<model>,<model> only those; empty: the shots", required: false, default: "" }
+      chat_check: { description: "look: chat models' default 接口格式 in a manual channel (free); send: also one 生成测试 each (~$0.01), send:<model>,<model> only those, send1:… without the Chat Completions retry; empty: the shots", required: false, default: "" }
 jobs:
   shots:
     runs-on: windows-latest
