@@ -2,7 +2,12 @@ name: mac-ccswitch
 # CC Switch on macOS (scripts/mac/ccswitch.mjs): opened the way a download is
 # (quarantined, so Gatekeeper asks), then HaryAI's import links, in English
 # and in Chinese; nothing is generated. Artifacts: out/ccswitch-mac/<lang>/.
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      flow:
+        description: "route (the default), direct (the Claude card only) or stack; no Claude Desktop, no request"
+        default: route
 jobs:
   shots:
     runs-on: macos-latest
@@ -42,7 +47,7 @@ jobs:
           echo "$(date +%T) opened"
       - name: Shots
         timeout-minutes: 15
-        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}" }
+        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}", FLOW: "${{ inputs.flow }}" }
         run: node scripts/mac/ccswitch.mjs ${{ matrix.lang }}
       - uses: actions/upload-artifact@v4
         if: always()
