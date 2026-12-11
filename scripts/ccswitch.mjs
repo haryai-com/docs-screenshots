@@ -147,7 +147,7 @@ if (FLOW === "codex-model") {
   // workflow then prints config.toml and Codex sends its one message.
   const MODEL = process.env.MODEL || "deepseek-v4-pro";
   const text = () => page.evaluate(() => document.querySelector("main")?.innerText ?? document.body.innerText);
-  const fields = () => page.evaluate(() => [...document.querySelectorAll("[role=dialog] input, [role=dialog] textarea, [role=dialog] [role=combobox]")]
+  const fields = () => page.evaluate(() => [...document.querySelectorAll("input, textarea, [role=combobox]")]
     .filter((e) => e.getBoundingClientRect().width)
     .map((e) => {
       const id = e.id && document.querySelector(`label[for="${CSS.escape(e.id)}"]`)?.innerText;
@@ -160,22 +160,23 @@ if (FLOW === "codex-model") {
   console.log("--- buttons:", JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("main button")].filter((b) => b.getBoundingClientRect().width).map((b) => b.innerText.trim() || b.getAttribute("aria-label") || b.title).filter(Boolean))));
   // The card's Edit: its pencil button, labelled Edit HaryAI (CC Switch 4.0.52).
   await page.getByRole("button", { name: /^(Edit HaryAI|编辑 HaryAI)$/ }).first().click();
-  await dialog().waitFor({ timeout: 15000 });
-  await wait(2000);
-  await page.screenshot({ path: file("codex-edit"), fullPage: true });
-  console.log("--- edit dialog:\n" + (await dialog().innerText()));
+  // A full-screen panel (cc-switch FullScreenPanel), not a dialog.
+  await page.getByText(/^(Edit HaryAI|编辑 HaryAI)$/).first().waitFor({ timeout: 15000 });
+  await wait(2500);
+  await page.screenshot({ path: file("codex-edit") });
+  console.log("--- edit panel:\n" + (await page.evaluate(() => document.body.innerText)));
   console.log("--- fields:\n" + (await fields()).join("\n"));
   // The Default Model field: the input after its label.
-  const label = dialog().getByText(/^(Default Model|默认模型)$/).first();
+  const label = page.getByText(/^(Default Model|默认模型)$/).first();
   const input = label.locator("xpath=following::input[1]");
   await input.scrollIntoViewIfNeeded();
-  await shot(page, file("codex-edit-model"), [input], { crop: dialog() }).catch(() => {});
+  await shot(page, file("codex-edit-model"), [input]).catch((e) => console.log("shot", String(e).slice(0, 200)));
   await input.fill(MODEL);
   await wait(1000);
   console.log("--- fields after setting the model:\n" + (await fields()).join("\n"));
-  await page.screenshot({ path: file("codex-edit-model-set"), fullPage: true });
-  const save = dialog().getByRole("button", { name: /^(Save|保存)$/ }).last();
-  await shot(page, file("codex-edit-save"), [save], { crop: dialog() }).catch(() => {});
+  await page.screenshot({ path: file("codex-edit-model-set") });
+  const save = page.getByRole("button", { name: /^(Save|保存)$/ }).last();
+  await shot(page, file("codex-edit-save"), [save]).catch(() => {});
   await save.click();
   await wait(3000);
   if (await dialog().isVisible().catch(() => false)) { console.log("--- dialog after save:", await dialog().innerText()); await page.screenshot({ path: file("codex-after-save-dialog") }); }
