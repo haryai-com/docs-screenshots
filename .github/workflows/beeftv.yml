@@ -1,10 +1,12 @@
 name: beeftv
 # Marked screenshots of HaryAI in BeefTV on Windows (scripts/beeftv.mjs);
-# nothing is generated. The artifact holds out/beeftv/*.png.
+# nothing is generated. The artifact holds out/beeftv/*.png (chat_check:
+# out/chat/, see the script).
 on:
   workflow_dispatch:
     inputs:
       version: { description: "BeefTV release tag (e.g. v2.8.5); empty is the latest", required: false, default: "" }
+      chat_check: { description: "look: chat models' default 接口格式 in a manual channel (free); send: also one 生成测试 each (~$0.01); empty: the shots", required: false, default: "" }
 jobs:
   shots:
     runs-on: windows-latest
@@ -25,7 +27,7 @@ jobs:
           powershell -NoProfile -Command "(New-Object -ComObject Shell.Application).MinimizeAll()"
       - name: Shots
         shell: bash
-        env: { HARYAI_KEY: "${{ secrets.HARYAI_KEY }}" }
+        env: { HARYAI_KEY: "${{ secrets.HARYAI_KEY }}", CHAT_CHECK: "${{ inputs.chat_check }}" }
         run: node scripts/beeftv.mjs apps/beeftv/BeefTV.exe
       - uses: actions/upload-artifact@v4
         if: always()

@@ -8,7 +8,7 @@
 // group). The WebView2 debugging port is opened by the policy key the
 // workflow sets.
 import { spawn, execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, renameSync } from "node:fs";
+import { mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { around, shot, view } from "./mark.mjs";
@@ -80,6 +80,21 @@ await view(page);
 await page.getByRole("button", { name: "稍 后" }).click({ timeout: 8000 }).catch(() => {});
 await wait();
 await sidebar();
+
+// CHAT_CHECK=look|send: do chat models work in a manual channel on the 接口格式
+// BeefTV picks by default? No plugin, so the manual channel is the only one.
+// The channel is saved with every model ticked and no format changed; then
+// each model in CHAT_MODELS has its 编辑模型使用配置 opened and its 接口格式
+// read. send also presses its 生成测试 (BeefTV's own test: one "Reply with
+// OK." through the same backend as a text node, recorded in its task list);
+// a default that fails is tested once more on OpenAI Chat Completions.
+// Out: out/chat/results.json and shots, the key replaced by <key>.
+if (process.env.CHAT_CHECK) {
+  await chatCheck(process.env.CHAT_CHECK === "send");
+  await browser.close().catch(() => {});
+  try { execFileSync("taskkill", ["/F", "/T", "/PID", String(app.pid)], { stdio: "ignore" }); } catch {}
+  process.exit(0);
+}
 
 // 1. Plugins, Install.
 await nav("插件").click();
@@ -395,3 +410,116 @@ await browser.close().catch(() => {});
 try { execFileSync("taskkill", ["/F", "/T", "/PID", String(app.pid)], { stdio: "ignore" }); } catch {}
 console.log(`${n} screenshots in ${OUT}`);
 process.exit(0);
+
+async function chatCheck(send) {
+  const DIR = "out/chat";
+  mkdirSync(DIR, { recursive: true });
+  const MODELS = ["claude-haiku-5-5", "gpt-6-luna", "deepseek-flash", "MiniMax-M4"];
+  const CHANNEL = "HaryAI 手动添加";
+  const hide = (s) => String(s).split(KEY).join("<key>");
+  const results = { send, models: {} };
+  const save = () => writeFileSync(`${DIR}/results.json`, hide(JSON.stringify(results, null, 2)));
+  const text = async (loc) => hide((await loc.innerText()).replace(/\s+/g, " "));
+  // BeefTV's backend, from the page's own calls (for its task list).
+  let api;
+  page.on("request", async (request) => {
+    const url = request.url();
+    const m = url.match(/^(https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?:\/[^?]*?)?\/api)\/(.+)$/) || url.match(/^(https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?)\/(tasks|resources|plugins|channels)(?:[/?]|$)/);
+    if (!m || api) return;
+    api = { base: m[1], headers: await request.allHeaders().catch(() => request.headers()) };
+  });
+  results.version = (await page.evaluate(() => document.body.innerText)).match(/v\d+\.\d+\.\d+/)?.[0];
+
+  // The manual channel, every model ticked, saved as BeefTV set it.
+  await openChannels();
+  await page.getByText("添加模型服务", { exact: true }).first().click();
+  await wait(1500);
+  await dialog().getByText("第三方模型服务", { exact: true }).first().click();
+  await wait(800);
+  const inputs = dialog().locator("input");
+  await inputs.nth(0).fill("https://api.haryai.com/v1");
+  await inputs.nth(1).fill(KEY);
+  await inputs.nth(2).fill(CHANNEL);
+  await dialog().getByRole("button", { name: /读取模型/ }).click();
+  await dialog().getByText("全选当前", { exact: true }).first().waitFor({ timeout: 30000 });
+  await dialog().getByText("全选当前", { exact: true }).first().click();
+  await wait(800);
+  await (await btn(dialog().getByText("保存并使用", { exact: true }).last())).click();
+  await wait(3000);
+  const card = page.locator("div", { hasText: CHANNEL }).filter({ hasText: "对话请求地址" }).last();
+  results.channelCard = await text(card).catch((e) => `unread: ${e.message.split("\n")[0]}`);
+  await page.screenshot({ path: `${DIR}/01-saved.png` });
+
+  // Its 编辑, 高级模型设置与测试: a row per model, 配置使用 opens the editor.
+  await (await btn(await inCard(/^编\s*辑$/, CHANNEL, "BeefTV 官方算力"))).click();
+  await wait(2000);
+  await (await btn(dialog().getByText("高级模型设置与测试", { exact: true }).first())).click();
+  await wait(1500);
+  let k = 1;
+  for (const model of MODELS) {
+    const r = (results.models[model] = {});
+    try {
+      const row = dialog().locator("div.bg-surface-active").filter({ has: page.getByText(model, { exact: true }) }).first();
+      await row.scrollIntoViewIfNeeded();
+      r.row = await text(row);
+      await row.getByRole("button", { name: /配置使用/ }).click();
+      await wait(1500);
+      const editor = dialog();
+      const read = async () => (await text(editor)).match(/接口格式 (.+?) 更 ?改/)?.[1];
+      r.defaultFormat = await read();
+      r.editor = (await text(editor)).slice(0, 1200);
+      await shot(page, `${DIR}/${String(++k).padStart(2, "0")}-${model}-default.png`, [editor.getByText("接口格式", { exact: true }).first()], { crop: editor });
+      const test = editor.getByRole("button", { name: /生成测试/ });
+      r.testEnabled = await test.isEnabled();
+      if (send) {
+        // One test: Popconfirm 开始生成, then the button's loading ends and
+        // the editor's Alert holds the result.
+        const runTest = async (name) => {
+          await test.click();
+          await page.getByRole("button", { name: /开始生成/ }).last().click();
+          await test.locator("xpath=self::*[contains(@class,'ant-btn-loading')]").waitFor({ timeout: 8000 }).catch(() => {});
+          await page.waitForFunction((el) => !el.className.includes("ant-btn-loading"), await test.elementHandle(), { timeout: 180000 });
+          await wait(1000);
+          const alert = editor.locator(".ant-alert").first();
+          const out = { ok: (await alert.getAttribute("class").catch(() => "")).includes("success"), detail: await text(alert).catch(() => "") };
+          await shot(page, `${DIR}/${String(++k).padStart(2, "0")}-${model}-${name}.png`, [alert], { crop: editor });
+          return out;
+        };
+        r.test = await runTest("test");
+        if (!r.test.ok) {
+          // Once more on OpenAI Chat Completions (更改, search, pick).
+          await editor.getByRole("button", { name: /^更\s*改$/ }).click();
+          await wait(1200);
+          await editor.getByRole("textbox", { name: "搜索接口格式" }).fill("OpenAI Chat Completions");
+          await wait(1200);
+          await editor.locator("label.choice-browser-option", { hasText: "OpenAI Chat Completions" }).first().click();
+          await wait(1200);
+          r.retryFormat = await read();
+          r.retry = await runTest("chat-completions");
+        }
+      }
+      save();
+      await editor.getByRole("button", { name: /^完\s*成$/ }).click();
+      await wait(1000);
+    } catch (e) {
+      r.error = e.message.split("\n")[0];
+      await page.screenshot({ path: `${DIR}/fail-${model}.png` }).catch(() => {});
+      await page.keyboard.press("Escape");
+      await wait(800);
+    }
+  }
+
+  // BeefTV's own task records: each test's reply or error.
+  if (send && api) {
+    const tasks = await page.evaluate(async ({ base, headers }) => {
+      const h = { ...headers };
+      for (const key of Object.keys(h)) if (/^(content-type|content-length|host|origin|referer|sec-|accept-encoding|connection)/i.test(key)) delete h[key];
+      const res = await fetch(`${base}/tasks?limit=20`, { headers: h, credentials: "include" });
+      return res.text();
+    }, api).catch((e) => `unread: ${e.message}`);
+    let json; try { json = JSON.parse(tasks); } catch { json = tasks; }
+    results.tasks = json?.data ?? json;
+  }
+  save();
+  console.log(hide(JSON.stringify(results.models, null, 1)).slice(0, 6000));
+}
