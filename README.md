@@ -106,3 +106,15 @@ card takes over by Route here (routing) or Set as default in its ⋯ menu
 (aggregation), the old one goes by Delete in its ⋯ menu, and Claude Desktop's
 menu then has the model the first import lacked. `mac-claude-reimport` is the
 same on macOS (routing only), not yet run (macOS runners were short).
+
+`codex -f flow=codex-model -f model=<id>` (Windows, 2026-12-11, CC Switch
+4.0.52, ChatGPT app 26.1201): how a buyer moves Codex to another model, for
+the Codex guide. The desktop app's picker never lists a custom provider's
+models (it shows Custom), so Codex runs on config.toml's `model`. CC Switch,
+Codex, the pencil (Edit HaryAI) on the HaryAI card, Default Model, Save: the
+panel says it writes ~/.codex/config.toml at once, and it did (`model =
+"deepseek-v4-pro"`). Codex then answered with Custom under the composer, and
+the gateway logged the request as deepseek-v4-pro (UA Codex Desktop), plus a
+small side request on gpt-6-luna. The form shows the key, so the script
+masks `sk-…` in what it prints (the first run printed it; that run was
+deleted).

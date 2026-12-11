@@ -146,6 +146,8 @@ if (FLOW === "codex-model") {
   // (every label and field), the Default Model set to MODEL, Save; the
   // workflow then prints config.toml and Codex sends its one message.
   const MODEL = process.env.MODEL || "deepseek-v4-pro";
+  // The form shows the key (API Key, auth.json): never into the public log.
+  const mask = (t) => String(t).replace(/sk-[A-Za-z0-9._-]{6,}/g, "sk-…");
   const text = () => page.evaluate(() => document.querySelector("main")?.innerText ?? document.body.innerText);
   const fields = () => page.evaluate(() => [...document.querySelectorAll("input, textarea, [role=combobox]")]
     .filter((e) => e.getBoundingClientRect().width)
@@ -156,7 +158,7 @@ if (FLOW === "codex-model") {
     }));
   await importLink(links.codex, "codex-import");
   await appPage("Codex", "codex-in-use");
-  console.log("--- codex page:\n" + (await text()));
+  console.log("--- codex page:\n" + mask(await text()));
   console.log("--- buttons:", JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("main button")].filter((b) => b.getBoundingClientRect().width).map((b) => b.innerText.trim() || b.getAttribute("aria-label") || b.title).filter(Boolean))));
   // The card's Edit: its pencil button, labelled Edit HaryAI (CC Switch 4.0.52).
   await page.getByRole("button", { name: /^(Edit HaryAI|编辑 HaryAI)$/ }).first().click();
@@ -164,8 +166,8 @@ if (FLOW === "codex-model") {
   await page.getByText(/^(Edit HaryAI|编辑 HaryAI)$/).first().waitFor({ timeout: 15000 });
   await wait(2500);
   await page.screenshot({ path: file("codex-edit") });
-  console.log("--- edit panel:\n" + (await page.evaluate(() => document.body.innerText)));
-  console.log("--- fields:\n" + (await fields()).join("\n"));
+  console.log("--- edit panel:\n" + mask(await page.evaluate(() => document.body.innerText)));
+  console.log("--- fields:\n" + mask((await fields()).join("\n")));
   // The Default Model field: the input after its label.
   const label = page.getByText(/^(Default Model|默认模型)$/).first();
   const input = label.locator("xpath=following::input[1]");
@@ -173,13 +175,13 @@ if (FLOW === "codex-model") {
   await shot(page, file("codex-edit-model"), [input]).catch((e) => console.log("shot", String(e).slice(0, 200)));
   await input.fill(MODEL);
   await wait(1000);
-  console.log("--- fields after setting the model:\n" + (await fields()).join("\n"));
+  console.log("--- fields after setting the model:\n" + mask((await fields()).join("\n")));
   await page.screenshot({ path: file("codex-edit-model-set") });
   const save = page.getByRole("button", { name: /^(Save|保存)$/ }).last();
   await shot(page, file("codex-edit-save"), [save]).catch(() => {});
   await save.click();
   await wait(3000);
-  if (await dialog().isVisible().catch(() => false)) { console.log("--- dialog after save:", await dialog().innerText()); await page.screenshot({ path: file("codex-after-save-dialog") }); }
+  if (await dialog().isVisible().catch(() => false)) { console.log("--- dialog after save:", mask(await dialog().innerText())); await page.screenshot({ path: file("codex-after-save-dialog") }); }
   console.log("--- toasts:", await page.evaluate(() => [...document.querySelectorAll("[data-sonner-toast],li[data-type]")].map((t) => t.innerText).join(" | ")));
   await page.screenshot({ path: file("codex-saved") });
   await browser.close().catch(() => {});
