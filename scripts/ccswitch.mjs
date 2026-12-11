@@ -158,16 +158,8 @@ if (FLOW === "codex-model") {
   await appPage("Codex", "codex-in-use");
   console.log("--- codex page:\n" + (await text()));
   console.log("--- buttons:", JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("main button")].filter((b) => b.getBoundingClientRect().width).map((b) => b.innerText.trim() || b.getAttribute("aria-label") || b.title).filter(Boolean))));
-  // The card's Edit: a pencil button (aria-label or title Edit), else Edit in
-  // its More actions menu.
-  const pencil = page.locator('main button[aria-label="Edit"], main button[title="Edit"], main button[aria-label="编辑"], main button[title="编辑"]').first();
-  if (await pencil.count()) await pencil.click();
-  else {
-    await page.getByRole("button", { name: /^(More actions for HaryAI|HaryAI 的更多操作)$/ }).first().click();
-    await wait(1000);
-    console.log("--- card menu:", await page.evaluate(() => [...document.querySelectorAll("[role=menuitem]")].map((e) => e.innerText.trim()).join(" | ")));
-    await page.getByRole("menuitem", { name: /^(Edit|编辑)$/ }).first().click();
-  }
+  // The card's Edit: its pencil button, labelled Edit HaryAI (CC Switch 4.0.52).
+  await page.getByRole("button", { name: /^(Edit HaryAI|编辑 HaryAI)$/ }).first().click();
   await dialog().waitFor({ timeout: 15000 });
   await wait(2000);
   await page.screenshot({ path: file("codex-edit"), fullPage: true });
