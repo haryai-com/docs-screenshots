@@ -27,6 +27,10 @@ jobs:
         shell: bash
         env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}" }
         run: node scripts/ccswitch.mjs apps/ccswitch/cc-switch.exe ${{ matrix.lang }}
+      - name: Codex config
+        if: always()
+        shell: bash
+        run: sed -E -e 's/(token|key)( *= *")[^"]+/\1\2…/I' -e 's/sk-[A-Za-z0-9_-]+/sk-…/g' "$USERPROFILE/.codex/config.toml"
       - name: CC Switch's own logs
         if: failure()
         shell: bash

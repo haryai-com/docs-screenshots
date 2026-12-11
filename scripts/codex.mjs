@@ -32,6 +32,9 @@ await shot(app, file("codex-answer"), [answer, model].filter(Boolean)).catch(asy
   throw e;
 });
 
+// The app's background requests (its thread title, on a model of its own
+// choosing) reach the gateway too; give them time before the job ends.
+await new Promise((r) => setTimeout(r, 20_000));
 await browser.close().catch(() => {});
 console.log(`${n} screenshots in ${OUT}`);
 process.exit(0);
