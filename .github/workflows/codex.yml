@@ -4,7 +4,15 @@ name: codex
 # The app from OpenAI's own MSIX (what a buyer can download without the
 # Store). One real request on the demo key per language (about $0.003).
 # Artifacts: out/codex/<lang>/.
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      flow:
+        description: "route (the import as the guide shows it) or codex-model (then the HaryAI card's Default Model set to `model` in CC Switch and saved: how a buyer switches models; config.toml printed)"
+        default: route
+      model:
+        description: "codex-model only: the model to switch to"
+        default: deepseek-v4-pro
 jobs:
   shots:
     runs-on: windows-latest
@@ -26,8 +34,12 @@ jobs:
           for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v cc-switch.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
       - name: Import
         shell: bash
-        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}" }
+        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}", FLOW: "${{ inputs.flow }}", MODEL: "${{ inputs.model }}" }
         run: node scripts/ccswitch.mjs apps/ccswitch/cc-switch.exe ${{ matrix.lang }}
+      - name: Codex config
+        if: always()
+        shell: bash
+        run: sed -E 's/(token|key)( *= *")[^"]+/\1\2…/I' "$USERPROFILE/.codex/config.toml"; ls "$USERPROFILE/.codex"
       - name: ChatGPT
         shell: pwsh
         run: |

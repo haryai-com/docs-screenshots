@@ -139,6 +139,61 @@ if (FLOW === "direct") {
   process.exit(0);
 }
 
+if (FLOW === "codex-model") {
+  // How a buyer moves Codex to another model (2026-12-11): the Codex desktop
+  // app's picker never lists a custom provider's models, so Codex runs on
+  // config.toml's `model`. Import, then the HaryAI card's Edit, its form read
+  // (every label and field), the Default Model set to MODEL, Save; the
+  // workflow then prints config.toml and Codex sends its one message.
+  const MODEL = process.env.MODEL || "deepseek-v4-pro";
+  const text = () => page.evaluate(() => document.querySelector("main")?.innerText ?? document.body.innerText);
+  const fields = () => page.evaluate(() => [...document.querySelectorAll("[role=dialog] input, [role=dialog] textarea, [role=dialog] [role=combobox]")]
+    .filter((e) => e.getBoundingClientRect().width)
+    .map((e) => {
+      const id = e.id && document.querySelector(`label[for="${CSS.escape(e.id)}"]`)?.innerText;
+      const near = e.closest("div")?.parentElement?.querySelector("label")?.innerText;
+      return `${e.tagName.toLowerCase()} [${id || near || e.getAttribute("aria-label") || e.placeholder || "?"}] = ${JSON.stringify((e.value ?? e.innerText ?? "").slice(0, 400))}`;
+    }));
+  await importLink(links.codex, "codex-import");
+  await appPage("Codex", "codex-in-use");
+  console.log("--- codex page:\n" + (await text()));
+  console.log("--- buttons:", JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("main button")].filter((b) => b.getBoundingClientRect().width).map((b) => b.innerText.trim() || b.getAttribute("aria-label") || b.title).filter(Boolean))));
+  // The card's Edit: a pencil button (aria-label or title Edit), else Edit in
+  // its More actions menu.
+  const pencil = page.locator('main button[aria-label="Edit"], main button[title="Edit"], main button[aria-label="编辑"], main button[title="编辑"]').first();
+  if (await pencil.count()) await pencil.click();
+  else {
+    await page.getByRole("button", { name: /^(More actions for HaryAI|HaryAI 的更多操作)$/ }).first().click();
+    await wait(1000);
+    console.log("--- card menu:", await page.evaluate(() => [...document.querySelectorAll("[role=menuitem]")].map((e) => e.innerText.trim()).join(" | ")));
+    await page.getByRole("menuitem", { name: /^(Edit|编辑)$/ }).first().click();
+  }
+  await dialog().waitFor({ timeout: 15000 });
+  await wait(2000);
+  await page.screenshot({ path: file("codex-edit"), fullPage: true });
+  console.log("--- edit dialog:\n" + (await dialog().innerText()));
+  console.log("--- fields:\n" + (await fields()).join("\n"));
+  // The Default Model field: the input after its label.
+  const label = dialog().getByText(/^(Default Model|默认模型)$/).first();
+  const input = label.locator("xpath=following::input[1]");
+  await input.scrollIntoViewIfNeeded();
+  await shot(page, file("codex-edit-model"), [input], { crop: dialog() }).catch(() => {});
+  await input.fill(MODEL);
+  await wait(1000);
+  console.log("--- fields after setting the model:\n" + (await fields()).join("\n"));
+  await page.screenshot({ path: file("codex-edit-model-set"), fullPage: true });
+  const save = dialog().getByRole("button", { name: /^(Save|保存)$/ }).last();
+  await shot(page, file("codex-edit-save"), [save], { crop: dialog() }).catch(() => {});
+  await save.click();
+  await wait(3000);
+  if (await dialog().isVisible().catch(() => false)) { console.log("--- dialog after save:", await dialog().innerText()); await page.screenshot({ path: file("codex-after-save-dialog") }); }
+  console.log("--- toasts:", await page.evaluate(() => [...document.querySelectorAll("[data-sonner-toast],li[data-type]")].map((t) => t.innerText).join(" | ")));
+  await page.screenshot({ path: file("codex-saved") });
+  await browser.close().catch(() => {});
+  console.log(`${n} screenshots in ${OUT}`);
+  process.exit(0);
+}
+
 if (FLOW === "route") {
   // Codex: the import dialog, then the provider in use.
   await importLink(links.codex, "codex-import");
