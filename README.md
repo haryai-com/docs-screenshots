@@ -106,3 +106,12 @@ card takes over by Route here (routing) or Set as default in its ⋯ menu
 (aggregation), the old one goes by Delete in its ⋯ menu, and Claude Desktop's
 menu then has the model the first import lacked. `mac-claude-reimport` is the
 same on macOS (routing only), not yet run (macOS runners were short).
+
+`beeftv -f chat_check=look|send|send:<models>|send1:<models>` (2026-12-11,
+BeefTV 2.9.4): chat models in a manual channel on BeefTV's default 接口格式,
+for /zh/docs/beeftv's table (artifact `chat/results.json` and shots; `send` is
+one 生成测试 per model, ~$0.01). BeefTV picks the first of Anthropic Messages /
+OpenAI Responses in the gateway's `supported_endpoint_types` (the order varies
+between reads for some models), never Chat Completions; both worked (GPT-6
+Luna, DeepSeek V4.1 Flash on Responses, MiniMax M4, Claude Sonnet 5.5 on
+Messages), so chat models keep the default.
