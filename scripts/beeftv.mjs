@@ -90,7 +90,9 @@ await sidebar();
 // a default that fails is tested once more on OpenAI Chat Completions.
 // Out: out/chat/results.json and shots, the key replaced by <key>.
 if (process.env.CHAT_CHECK) {
-  await chatCheck(process.env.CHAT_CHECK === "send");
+  // "send:<model>,<model>" tests only those models.
+  const [mode, only] = process.env.CHAT_CHECK.split(":");
+  await chatCheck(mode === "send", only?.split(","));
   await browser.close().catch(() => {});
   try { execFileSync("taskkill", ["/F", "/T", "/PID", String(app.pid)], { stdio: "ignore" }); } catch {}
   process.exit(0);
@@ -411,10 +413,10 @@ try { execFileSync("taskkill", ["/F", "/T", "/PID", String(app.pid)], { stdio: "
 console.log(`${n} screenshots in ${OUT}`);
 process.exit(0);
 
-async function chatCheck(send) {
+async function chatCheck(send, only) {
   const DIR = "out/chat";
   mkdirSync(DIR, { recursive: true });
-  const MODELS = ["claude-haiku-5-5", "gpt-6-luna", "deepseek-flash", "MiniMax-M4"];
+  const MODELS = only || ["claude-haiku-5-5", "gpt-6-luna", "deepseek-flash", "MiniMax-M4"];
   const CHANNEL = "HaryAI 手动添加";
   const hide = (s) => String(s).split(KEY).join("<key>");
   const results = { send, models: {} };
