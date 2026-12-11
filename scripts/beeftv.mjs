@@ -28,7 +28,13 @@ for (let i = 0; i < 90 && !version; i++) {
 }
 if (!version) throw new Error("BeefTV's DevTools port never opened");
 const browser = await chromium.connectOverCDP("http://127.0.0.1:9222");
-const page = browser.contexts()[0].pages()[0];
+// The window's page can come a few seconds after the port opens.
+let page;
+for (let i = 0; i < 30 && !page; i++) {
+  page = browser.contexts()[0]?.pages()[0];
+  if (!page) await new Promise((r) => setTimeout(r, 1000));
+}
+if (!page) throw new Error("BeefTV opened no page");
 await page.waitForTimeout(4000);
 // The app's start page, to come back out of a canvas (which has no sidebar).
 const HOME = page.url();
