@@ -1,0 +1,57 @@
+name: newapi-audio
+# The HaryAI plugin for New API (sunsiyuan/newapi-plugin-haryai) on a fresh
+# New API of each version, its Seed Audio route checked through the API
+# (scripts/newapi-audio.sh) against api.haryai.com with the $0 format-check
+# key: valid requests reach HaryAI and are refused there for balance,
+# malformed ones are refused by the plugin. Nothing is charged.
+on:
+  workflow_dispatch:
+    inputs:
+      ref: { description: "newapi-plugin-haryai branch or tag", default: "main" }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { newapi: ["v1.0.0-rc.50", "v1.0.0-rc.52", "main"] }
+    steps:
+      - uses: actions/checkout@v4
+      - name: New API ${{ matrix.newapi }} (image)
+        if: matrix.newapi != 'main'
+        run: |
+          docker run -d --name new-api -p 3000:3000 -e TZ=Asia/Shanghai -v "$PWD/apps/new-api:/data" calciumion/new-api:${{ matrix.newapi }}
+      - name: New API main (built from source)
+        if: matrix.newapi == 'main'
+        run: |
+          git clone -q --depth 1 https://github.com/QuantumNous/new-api apps/src
+          cd apps/src && mkdir -p web/dist && echo '<html></html>' > web/dist/index.html
+          echo "main-$(git rev-parse --short HEAD)" > VERSION
+          go version || true
+      - uses: actions/setup-go@v5
+        if: matrix.newapi == 'main'
+        with: { go-version-file: apps/src/go.mod, cache: false }
+      - name: Build and start main
+        if: matrix.newapi == 'main'
+        run: |
+          cd apps/src && CGO_ENABLED=0 go build -ldflags "-X 'github.com/QuantumNous/new-api/common.Version=$(cat VERSION)'" -o ../new-api-bin
+          cd .. && mkdir -p data && SQLITE_PATH="$PWD/data/one-api.db?_busy_timeout=30000" nohup ./new-api-bin --port 3000 --log-dir ./logs > main.log 2>&1 &
+      - name: Setup
+        run: |
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:3000/api/status >/dev/null && break; sleep 2; done
+          echo "NEWAPI_PASSWORD=$(openssl rand -hex 12)" >> "$GITHUB_ENV"
+      - run: |
+          curl -sf -X POST http://127.0.0.1:3000/api/setup -H 'Content-Type: application/json' \
+            -d "{\"username\":\"root\",\"password\":\"$NEWAPI_PASSWORD\",\"confirmPassword\":\"$NEWAPI_PASSWORD\",\"SelfUseModeEnabled\":false,\"DemoSiteEnabled\":false}"
+      - name: Check
+        env:
+          HARYAI_KEY: "${{ secrets.HARYAI_FORMAT_CHECK_KEY }}"
+          PLUGIN_URL: "https://raw.githubusercontent.com/sunsiyuan/newapi-plugin-haryai/${{ inputs.ref }}"
+        run: bash scripts/newapi-audio.sh
+      - if: always()
+        run: |
+          mkdir -p out/newapi-audio
+          (docker logs new-api > out/newapi-audio/newapi.log 2>&1 || cp apps/main.log out/newapi-audio/newapi.log) || true
+          cat out/newapi-audio/report.txt 2>/dev/null; grep -in "plugin\|panic\|error" out/newapi-audio/newapi.log | grep -iv "sqlite\|redis" | head -30 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "newapi-audio-${{ matrix.newapi }}", path: out/newapi-audio }
