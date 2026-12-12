@@ -48,7 +48,7 @@ await page().getByRole("button", { name: "Got it" }).click({ timeout: 5000 }).ca
 await sleep(1000);
 await skipTour();
 
-for (const app of ["workbuddy", "pi", "agy", "copilot"]) {
+for (const app of (process.env.APPS ?? "workbuddy,pi,agy,copilot").split(",")) {
   if (!links[app]) { console.log(`no link for ${app}`); continue; }
   spawn(exe, [links[app]], { detached: true, stdio: "ignore" }).unref();
   await sleep(6000);
@@ -69,7 +69,7 @@ for (const app of ["workbuddy", "pi", "agy", "copilot"]) {
 
 const H = homedir();
 for (const f of [
-  ".workbuddy/models.json",
+  ".workbuddy/models.json", ".workbuddy-ai/models.json",
   ".pi/agent/models.json", ".pi/agent/settings.json",
   ".copilot/providers.json", ".copilot/settings.json",
   ".gemini/config/config.json", ".gemini/antigravity-cli/settings.json",

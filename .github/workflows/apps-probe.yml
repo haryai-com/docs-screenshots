@@ -25,7 +25,7 @@ jobs:
           npm i -g @earendil-works/pi-coding-agent@latest @github/copilot@latest >/dev/null 2>&1 || true
           powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://antigravity.google/cli/install.ps1 | iex" || true
           pi --version || true; copilot --version || true
-          mkdir -p "$USERPROFILE/.workbuddy"
+          mkdir -p "$USERPROFILE/.workbuddy" && echo "[]" > "$USERPROFILE/.workbuddy/models.json"
       - name: Import
         shell: bash
         env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}", HARYAI_KEY: "${{ secrets.HARYAI_KEY }}" }
