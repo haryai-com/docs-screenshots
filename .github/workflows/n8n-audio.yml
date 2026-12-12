@@ -1,0 +1,53 @@
+name: n8n-audio
+# n8n-nodes-haryai's Audio resource (Seed Audio) in a fresh n8n: the package
+# built from a branch or commit, installed in ~/.n8n/nodes, one workflow per
+# task run with `n8n execute` against a mock of the Seed Audio endpoint
+# (scripts/n8n-audio/mock.mjs), then free checks on the real gateway with a key
+# that has no balance (secret HARYAI_ZERO_KEY: 402 for a valid request, 400
+# for a dead link). Nothing is charged. The artifact holds the report.
+on:
+  workflow_dispatch:
+    inputs:
+      ref: { description: "n8n-nodes-haryai branch or commit", default: "master" }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get install -y -q ffmpeg >/dev/null
+      - name: Media and mock
+        run: |
+          mkdir -p mock
+          ffmpeg -loglevel error -f lavfi -i "sine=frequency=440:duration=5" -ac 1 mock/voice.mp3
+          cp mock/voice.mp3 mock/out.mp3
+          ffmpeg -loglevel error -f lavfi -i "testsrc=size=640x360:rate=24:duration=5" -f lavfi -i "sine=frequency=330:duration=5" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest mock/clip.mp4
+          ffmpeg -loglevel error -f lavfi -i "testsrc=size=512x512:duration=1" -frames:v 1 mock/img.png
+          printf '1\n00:00:00,500 --> 00:00:03,000\nHello there.\n' > mock/out.srt
+          nohup node scripts/n8n-audio/mock.mjs "$PWD/mock" 8899 > mock.log 2>&1 &
+      - name: Package
+        run: |
+          git clone -q https://github.com/haryai-com/n8n-nodes-haryai pkg
+          git -C pkg checkout -q "${{ inputs.ref }}"
+          cd pkg && npm install --silent && npm run build --silent && npm pack --silent && mv n8n-nodes-haryai-*.tgz ../pkg.tgz
+      - name: n8n
+        run: |
+          docker run -d --name n8n --network host -e N8N_SECURE_COOKIE=false -e N8N_DIAGNOSTICS_ENABLED=false -e N8N_PERSONALIZATION_ENABLED=false n8nio/n8n:latest
+          for i in $(seq 90); do curl -sf localhost:5678/healthz/readiness >/dev/null && break; sleep 2; done
+          docker cp pkg.tgz n8n:/tmp/pkg.tgz
+          docker exec -u node n8n sh -c 'mkdir -p ~/.n8n/nodes && cd ~/.n8n/nodes && ([ -f package.json ] || npm init -y >/dev/null) && npm install --silent /tmp/pkg.tgz'
+          docker restart n8n
+          for i in $(seq 90); do curl -sf localhost:5678/healthz/readiness && curl -sf localhost:5678/rest/settings >/dev/null && break; sleep 2; done
+          docker exec n8n n8n --version
+      - name: Test
+        env:
+          MOCK_DIR: ${{ github.workspace }}/mock
+          MOCK_URL: http://127.0.0.1:8899
+          HARYAI_ZERO_KEY: ${{ secrets.HARYAI_ZERO_KEY }}
+        run: node scripts/n8n-audio/test.mjs
+      - if: always()
+        run: mkdir -p out/n8n-audio && cp mock.log mock/requests.jsonl out/n8n-audio/ 2>/dev/null; docker logs n8n > out/n8n-audio/n8n.log 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: n8n-audio, path: out/n8n-audio }
