@@ -27,7 +27,7 @@ def get(path):
 
 prompt = {
     "1": {"class_type": "LoadVideo", "inputs": {"file": "clip.mp4"}},
-    "2": {"class_type": "HaryAI_DubVideo", "inputs": {"video": ["1", 0], "model": "dola-seed-audio-1-5-261128", "language": "en",
+    "2": {"class_type": "HaryAI_DubVideo", "inputs": {"video": ["1", 0], "model": "Seed Audio 1.5 Unlock", "language": "en",
                                                       "dialogue_enhancement": "off", "glossary": "", "seed": 1, "api_key": os.environ["HARYAI_KEY"]}},
     "3": {"class_type": "GetVideoComponents", "inputs": {"video": ["2", 1]}},
     "4": {"class_type": "PreviewAudio", "inputs": {"audio": ["2", 0]}},
