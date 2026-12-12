@@ -1,0 +1,38 @@
+name: comfyui-audio-live
+# One paid run of comfyui-haryai's HaryAI Dub Video in a fresh ComfyUI against
+# the real gateway (api.haryai.com): a 4 s clip by local file, dubbed into
+# English (about $0.045 on the test key). Secret HARYAI_TEST_KEY: a funded
+# test key, never a buyer's. The artifact holds the report and the dubbed files.
+on:
+  workflow_dispatch:
+    inputs:
+      ref: { description: "comfyui-haryai branch or commit", default: "master" }
+      clip: { description: "https URL of the mp4 to dub (Chinese or English speech)", required: true }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get install -y -q ffmpeg >/dev/null
+      - name: ComfyUI with comfyui-haryai
+        run: |
+          git clone -q --depth 1 https://github.com/comfyanonymous/ComfyUI apps/ComfyUI
+          git clone -q https://github.com/haryai-com/comfyui-haryai apps/ComfyUI/custom_nodes/comfyui-haryai
+          git -C apps/ComfyUI/custom_nodes/comfyui-haryai checkout -q "${{ inputs.ref }}"
+          cd apps/ComfyUI
+          pip install -q torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r requirements.txt
+          curl -sSf -o input/clip.mp4 "${{ inputs.clip }}"
+          nohup python main.py --cpu --listen 127.0.0.1 --port 8188 > ../comfyui.log 2>&1 &
+          for i in $(seq 1 120); do curl -sf http://127.0.0.1:8188/ >/dev/null && break; sleep 2; done
+          curl -sf http://127.0.0.1:8188/ >/dev/null
+      - name: Dub
+        env: { HARYAI_KEY: "${{ secrets.HARYAI_TEST_KEY }}" }
+        run: python scripts/comfyui/audio_live.py http://127.0.0.1:8188 apps/ComfyUI
+      - if: always()
+        run: cp apps/comfyui.log out/comfyui-audio-live/ 2>/dev/null; grep -n "HaryAI\|Traceback\|Error" apps/comfyui.log | head -40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: comfyui-audio-live, path: out/comfyui-audio-live }
