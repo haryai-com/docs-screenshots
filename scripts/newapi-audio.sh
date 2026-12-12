@@ -13,13 +13,16 @@ B=${NEWAPI:-http://127.0.0.1:3000}
 OUT=out/newapi-audio; mkdir -p "$OUT"
 J=$OUT/cookies
 fail=0
-api() { curl -s -b "$J" -c "$J" -H "New-Api-User: 1" -H "Content-Type: application/json" -X "$1" "$B$2" ${3:+--data-binary "$3"}; }
+api() { curl -s -b "$J" -c "$J" -H "Authorization: Bearer $ADMIN" -H "New-Api-User: 1" -H "Content-Type: application/json" -X "$1" "$B$2" ${3:+--data-binary "$3"}; }
 check() { # name, want status, got status, body
   local ok=FAIL; [ "$2" = "$3" ] && ok=PASS || fail=1
   printf '%s %s (want %s, got %s) %s\n' "$ok" "$1" "$2" "$3" "$(echo "$4" | head -c 300)" | tee -a "$OUT/report.txt"
 }
 
-curl -s -c "$J" -H "Content-Type: application/json" -X POST "$B/api/user/login" --data-binary "{\"username\":\"root\",\"password\":\"$NEWAPI_PASSWORD\"}" | jq -c '{success, message}'
+# The admin API takes the access token login answers with, as a Bearer key.
+LOGIN=$(curl -s -c "$J" -H "Content-Type: application/json" -X POST "$B/api/user/login" --data-binary "{\"username\":\"root\",\"password\":\"$NEWAPI_PASSWORD\"}")
+echo "$LOGIN" | jq -c '{success, message, has_token: (.data.access_token != null)}'
+ADMIN=$(echo "$LOGIN" | jq -r '.data.access_token // empty')
 echo "version: $(curl -s "$B/api/status" | jq -r '.data.version')" | tee -a "$OUT/report.txt"
 
 # The plugin, from its branch or tag.
