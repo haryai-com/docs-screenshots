@@ -1,0 +1,44 @@
+name: comfyui-audio
+# comfyui-haryai's audio nodes (HaryAI Audio, Dub Video, Separate Audio) in a
+# fresh ComfyUI on Linux, against a mock of HaryAI's Seed Audio endpoint
+# (scripts/comfyui/mock_seed_audio.py): nothing reaches HaryAI, nothing is
+# charged. The artifact holds out/comfyui-audio/report.json and the log.
+on:
+  workflow_dispatch:
+    inputs:
+      ref: { description: "comfyui-haryai branch or commit", default: "master" }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get install -y -q ffmpeg >/dev/null
+      - name: Media and mock
+        run: |
+          mkdir -p mock
+          ffmpeg -loglevel error -f lavfi -i "sine=frequency=440:duration=5" -ar 44100 -ac 2 mock/out.wav
+          ffmpeg -loglevel error -f lavfi -i "testsrc=size=640x360:rate=24:duration=5" -f lavfi -i "sine=frequency=330:duration=5" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest mock/out.mp4
+          printf '1\n00:00:00,500 --> 00:00:03,000\nHello there.\n' > mock/out.srt
+          nohup python scripts/comfyui/mock_seed_audio.py "$PWD/mock" 8899 > mock.log 2>&1 &
+      - name: ComfyUI with comfyui-haryai
+        run: |
+          git clone -q --depth 1 https://github.com/comfyanonymous/ComfyUI apps/ComfyUI
+          git clone -q https://github.com/haryai-com/comfyui-haryai apps/ComfyUI/custom_nodes/comfyui-haryai
+          git -C apps/ComfyUI/custom_nodes/comfyui-haryai checkout -q "${{ inputs.ref }}"
+          cd apps/ComfyUI
+          pip install -q torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r requirements.txt
+          cp ../../mock/out.wav input/voice.wav
+          cp ../../mock/out.mp4 input/clip.mp4
+          HARYAI_API_BASE=http://127.0.0.1:8899 nohup python main.py --cpu --listen 127.0.0.1 --port 8188 > ../comfyui.log 2>&1 &
+          for i in $(seq 1 120); do curl -sf http://127.0.0.1:8188/ >/dev/null && break; sleep 2; done
+          curl -sf http://127.0.0.1:8188/ >/dev/null
+      - name: Test
+        run: MOCK_DIR="$PWD/mock" python scripts/comfyui/audio_test.py http://127.0.0.1:8188 apps/ComfyUI/custom_nodes/comfyui-haryai
+      - if: always()
+        run: cp apps/comfyui.log mock.log out/comfyui-audio/ 2>/dev/null; grep -n "HaryAI\|haryai\|Traceback\|Error" apps/comfyui.log | head -60
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: comfyui-audio, path: out/comfyui-audio }
