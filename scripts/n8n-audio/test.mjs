@@ -75,6 +75,7 @@ async function check(name, params, opts, expect) {
   report[name] = { ok: !problems.length, problems, json: item?.json ?? null, binary: Object.fromEntries(Object.entries(item?.binary ?? {}).map(([k, v]) => [k, `${v.fileName} ${v.mimeType} ${v.fileSize ?? ""}`])), sent, output: run.ok ? undefined : run.text.slice(-1500) };
   failed ||= problems.length > 0;
   console.log(`${problems.length ? "FAIL" : "PASS"} ${name}${problems.length ? " — " + problems.join("; ") : ""}`);
+  if (problems.length) console.log(run.text.split("\n").filter((l) => l.trim()).slice(-25).join("\n"));
 }
 const roles = (body) => (body?.content ?? []).map((c) => c.role ?? c.type);
 const urlOf = (body, role) => (body?.content ?? []).find((c) => c.role === role)?.[`${role.includes("video") ? "video" : role.includes("image") ? "image" : "audio"}_url`]?.url ?? "";
