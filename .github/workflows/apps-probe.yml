@@ -1,0 +1,50 @@
+name: apps-probe
+# CC Switch importing HaryAI into WorkBuddy, Pi, Antigravity and Copilot CLI
+# (scripts/apps-probe.mjs), then one short prompt from each CLI on the
+# imported config (~$0.001 each on deepseek-flash). Nobody signs in.
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i playwright-core@1
+      - name: CC Switch
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}", MSYS_NO_PATHCONV: "1" }
+        run: |
+          gh release download -R farion1231/cc-switch -p '*-Windows-Portable.zip' -D dl
+          mkdir -p apps/ccswitch && 7z x -y -oapps/ccswitch dl/CC-Switch-*.zip >/dev/null
+          ls dl
+          for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v cc-switch.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
+      - name: CLIs
+        shell: bash
+        run: |
+          npm i -g @earendil-works/pi-coding-agent@latest @github/copilot@latest >/dev/null 2>&1 || true
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://antigravity.google/cli/install.ps1 | iex" || true
+          pi --version || true; copilot --version || true
+      - name: Import
+        shell: bash
+        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}", HARYAI_KEY: "${{ secrets.HARYAI_KEY }}" }
+        run: node scripts/apps-probe.mjs apps/ccswitch/cc-switch.exe
+      - name: Prompts
+        shell: bash
+        env: { HARYAI_KEY: "${{ secrets.HARYAI_KEY }}" }
+        run: |
+          r() { sed "s/$HARYAI_KEY/[key]/g" | cut -c1-400 | head -40; }
+          export PATH="$PATH:$USERPROFILE/.local/bin:$LOCALAPPDATA/Programs/agy:$LOCALAPPDATA/agy/bin:$APPDATA/npm"
+          echo "== pi models"; timeout 60 pi --list-models 2>&1 | r || true
+          echo "== pi default (no flags)"; timeout 90 pi -p "Reply with the single word PONG." 2>&1 | r || true
+          P=$(node -e 'const j=require(require("os").homedir()+"/.pi/agent/models.json");console.log(Object.keys(j.providers||{})[0]||"")' 2>/dev/null)
+          echo "== pi --provider $P"; timeout 90 pi --provider "$P" --model deepseek-flash -p "Reply with the single word PONG." 2>&1 | r || true
+          C=$(node -e 'const j=require(require("os").homedir()+"/.copilot/providers.json");console.log((j.providers||[])[0]?.name||"")' 2>/dev/null)
+          echo "== copilot --model $C/deepseek-flash"; timeout 120 copilot --model "$C/deepseek-flash" -p "Reply with the single word PONG." --allow-all-tools 2>&1 | r || true
+          echo "== copilot no flags"; timeout 60 copilot -p "Reply with the single word PONG." 2>&1 | r || true
+          echo "== agy"; which agy || ls "$LOCALAPPDATA" | head -50
+          timeout 120 agy --print "Reply with the single word PONG." --print-timeout 90s 2>&1 | r || true
+          timeout 60 agy models 2>&1 | r || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: apps-probe, path: out }
