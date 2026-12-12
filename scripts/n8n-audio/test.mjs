@@ -17,7 +17,9 @@ const OWNER = { email: "audio@haryai.com", firstName: "HaryAI", lastName: "Audio
 
 let cookie = "";
 async function rest(method, path, data) {
-  const r = await fetch(BASE + path, { method, headers: { "Content-Type": "application/json", Cookie: cookie }, body: data ? JSON.stringify(data) : undefined });
+  // A kept-alive connection may be closed under us after a long run: retry.
+  const send = () => fetch(BASE + path, { method, headers: { "Content-Type": "application/json", Cookie: cookie }, body: data ? JSON.stringify(data) : undefined });
+  const r = await send().catch(async () => { await new Promise((ok) => setTimeout(ok, 2000)); return send(); });
   const set = r.headers.getSetCookie?.() ?? [];
   if (set.length) cookie = set.map((c) => c.split(";")[0]).join("; ");
   const text = await r.text();
