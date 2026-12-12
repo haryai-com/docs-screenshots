@@ -3,7 +3,7 @@ name: n8n-audio
 # built from a branch or commit, installed in ~/.n8n/nodes, one workflow per
 # task run with `n8n execute` against a mock of the Seed Audio endpoint
 # (scripts/n8n-audio/mock.mjs), then free checks on the real gateway with a key
-# that has no balance (secret HARYAI_ZERO_KEY: 402 for a valid request, 400
+# that has no balance (secret HARYAI_FORMAT_KEY, the $0 format-check key: 402 for a valid request, 400
 # for a dead link). Nothing is charged. The artifact holds the report.
 on:
   workflow_dispatch:
@@ -49,7 +49,7 @@ jobs:
         env:
           MOCK_DIR: ${{ github.workspace }}/mock
           MOCK_URL: http://127.0.0.1:8899
-          HARYAI_ZERO_KEY: ${{ secrets.HARYAI_ZERO_KEY }}
+          HARYAI_ZERO_KEY: ${{ secrets.HARYAI_FORMAT_KEY }}
         run: node scripts/n8n-audio/test.mjs
       - if: always()
         run: mkdir -p out/n8n-audio && cp mock.log mock/requests.jsonl out/n8n-audio/ 2>/dev/null; docker logs n8n > out/n8n-audio/n8n.log 2>&1 || true

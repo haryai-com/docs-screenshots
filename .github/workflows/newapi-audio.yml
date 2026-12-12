@@ -44,7 +44,7 @@ jobs:
             -d "{\"username\":\"root\",\"password\":\"$NEWAPI_PASSWORD\",\"confirmPassword\":\"$NEWAPI_PASSWORD\",\"SelfUseModeEnabled\":false,\"DemoSiteEnabled\":false}"
       - name: Check
         env:
-          HARYAI_KEY: "${{ secrets.HARYAI_FORMAT_CHECK_KEY }}"
+          HARYAI_KEY: "${{ secrets.HARYAI_FORMAT_KEY }}"
           PLUGIN_URL: "https://raw.githubusercontent.com/sunsiyuan/newapi-plugin-haryai/${{ inputs.ref }}"
         run: bash scripts/newapi-audio.sh
       - if: always()
