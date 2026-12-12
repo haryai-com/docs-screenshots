@@ -8,6 +8,7 @@ on:
       app: { description: "beeftv, ccswitch or workbuddy", default: beeftv }
       minutes: { description: "how long to stay up", default: "60" }
       wb_url: { description: "WorkBuddy installer URL (empty: the newest in winget-pkgs, which can lag; a pending winget PR has newer ones)", required: false, default: "" }
+      wb_ccswitch: { description: "WorkBuddy: once signed in, write HaryAI into models.json the way CC Switch 4.0.52 does (an object with models[]), while the app runs", required: false, default: "false" }
 jobs:
   explore:
     runs-on: windows-latest
@@ -68,4 +69,22 @@ jobs:
         with: { name: tunnel, path: tunnel }
       - name: Stay up
         shell: bash
-        run: sleep $(( ${{ inputs.minutes }} * 60 ))
+        env: { HARYAI_KEY: "${{ secrets.HARYAI_KEY }}" }
+        run: |
+          if [ "${{ inputs.app }}" = workbuddy ] && [ "${{ inputs.wb_ccswitch }}" = true ]; then
+            W="$USERPROFILE/.workbuddy"
+            r() { sed "s/$HARYAI_KEY/[key]/g" | cut -c1-300 | head -60; }
+            # Signed in: WorkBuddy's credentials land in keyblob or account-snapshot (cc-switch workbuddy_account).
+            for i in $(seq 1 360); do ls "$W" 2>/dev/null | grep -qiE 'keyblob|account' && break; sleep 5; done
+            sleep 20; echo "== signed in? $(date -u +%T)"; ls -la "$W"
+            echo "== models.json as WorkBuddy left it"; cat "$W/models.json" 2>/dev/null | r || echo "(none)"
+            node -e '
+              const fs = require("fs"), p = process.env.USERPROFILE + "/.workbuddy/models.json";
+              let cur; try { cur = JSON.parse(fs.readFileSync(p, "utf8")); } catch { cur = []; }
+              const entry = { id: "deepseek-flash", supportsToolCall: true, vendor: "HaryAI", url: "https://api.haryai.com/v1/chat/completions", apiKey: process.env.HARYAI_KEY, name: "HaryAI", ccSwitchProviderId: "haryai-probe" };
+              const doc = Array.isArray(cur) ? { models: [...cur, entry] } : { ...cur, models: [...(cur.models || []), entry] };
+              fs.writeFileSync(p, JSON.stringify(doc, null, 2));'
+            echo "== models.json written $(date -u +%T)"; cat "$W/models.json" | r
+            sleep 600; echo "== models.json 10 min later"; cat "$W/models.json" | r
+          fi
+          sleep $(( ${{ inputs.minutes }} * 60 ))
