@@ -58,7 +58,7 @@ jobs:
       - name: Run 2, real gateway, $0 key
         env: { FORMAT_KEY: "${{ secrets.HARYAI_FORMAT_KEY }}" }
         run: |
-          sed 's#baseURL: http://127.0.0.1:8791#baseURL: https://api.haryai.com\n      apiKey: '"$FORMAT_KEY"'#' /tmp/p1.yml > /tmp/p2.yml
+          sed 's#baseURL: http://127.0.0.1:8791#baseURL: https://api.haryai.com\n    apiKey: '"$FORMAT_KEY"'#' /tmp/p1.yml > /tmp/p2.yml
           cd /tmp/ws && HARYAI_API_KEY=mock-key timeout 300 dsh --profile headless --patch /tmp/p2.yml "Dub talk.mp4 into English." > $GITHUB_WORKSPACE/out/dsh-audio/run2.txt 2>&1 || echo "exit $?" >> $GITHUB_WORKSPACE/out/dsh-audio/run2.txt
           sed "s/$FORMAT_KEY/<key>/g" -i $GITHUB_WORKSPACE/out/dsh-audio/run2.txt
           tail -30 $GITHUB_WORKSPACE/out/dsh-audio/run2.txt
