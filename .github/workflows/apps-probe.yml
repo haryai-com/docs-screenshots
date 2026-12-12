@@ -25,6 +25,7 @@ jobs:
           npm i -g @earendil-works/pi-coding-agent@latest @github/copilot@latest >/dev/null 2>&1 || true
           powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://antigravity.google/cli/install.ps1 | iex" || true
           pi --version || true; copilot --version || true
+          mkdir -p "$USERPROFILE/.workbuddy"
       - name: Import
         shell: bash
         env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}", HARYAI_KEY: "${{ secrets.HARYAI_KEY }}" }
@@ -34,17 +35,19 @@ jobs:
         env: { HARYAI_KEY: "${{ secrets.HARYAI_KEY }}" }
         run: |
           r() { sed "s/$HARYAI_KEY/[key]/g" | cut -c1-400 | head -40; }
-          export PATH="$PATH:$USERPROFILE/.local/bin:$LOCALAPPDATA/Programs/agy:$LOCALAPPDATA/agy/bin:$APPDATA/npm"
+          export PATH="$PATH:$(cygpath "$LOCALAPPDATA")/agy/bin"
           echo "== pi models"; timeout 60 pi --list-models 2>&1 | r || true
           echo "== pi default (no flags)"; timeout 90 pi -p "Reply with the single word PONG." 2>&1 | r || true
           P=$(node -e 'const j=require(require("os").homedir()+"/.pi/agent/models.json");console.log(Object.keys(j.providers||{})[0]||"")' 2>/dev/null)
           echo "== pi --provider $P"; timeout 90 pi --provider "$P" --model deepseek-flash -p "Reply with the single word PONG." 2>&1 | r || true
           C=$(node -e 'const j=require(require("os").homedir()+"/.copilot/providers.json");console.log((j.providers||[])[0]?.name||"")' 2>/dev/null)
           echo "== copilot --model $C/deepseek-flash"; timeout 120 copilot --model "$C/deepseek-flash" -p "Reply with the single word PONG." --allow-all-tools 2>&1 | r || true
+          echo "== copilot $C/claude-haiku-5-5"; timeout 120 copilot --model "$C/claude-haiku-5-5" -p "Reply with the single word PONG." --allow-all-tools 2>&1 | r || true
           echo "== copilot no flags"; timeout 60 copilot -p "Reply with the single word PONG." 2>&1 | r || true
-          echo "== agy"; which agy || ls "$LOCALAPPDATA" | head -50
+          echo "== agy"; which agy; agy --version || true
           timeout 120 agy --print "Reply with the single word PONG." --print-timeout 90s 2>&1 | r || true
           timeout 60 agy models 2>&1 | r || true
+          timeout 120 agy --model=gpt-6-luna --print "Reply with the single word PONG." --print-timeout 90s 2>&1 | r || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: apps-probe, path: out }
