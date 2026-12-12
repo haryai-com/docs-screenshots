@@ -1,6 +1,7 @@
 // n8n-nodes-haryai's Audio resource in a real n8n (Docker container "n8n",
 // the package installed in ~/.n8n/nodes): one workflow per task against
-// mock.mjs, run with `n8n execute`, its output and the mock's record of each
+// mock.mjs, run with `n8n execute` (its own task broker port beside the
+// server's), its output and the mock's record of each
 // request checked; then free checks against the real gateway with a key that
 // has no balance (HARYAI_ZERO_KEY): a valid request must answer 402, a dead
 // link 400. Nothing is charged. Writes out/n8n-audio/report.json.
@@ -44,7 +45,7 @@ async function workflow(name, params, { file, credential = mock } = {}) {
 }
 function execute(id) {
   try {
-    return { ok: true, text: execFileSync("docker", ["exec", "-u", "node", "n8n", "n8n", "execute", `--id=${id}`, "--rawOutput"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 600_000 }) };
+    return { ok: true, text: execFileSync("docker", ["exec", "-u", "node", "-e", "N8N_RUNNERS_BROKER_PORT=5690", "n8n", "n8n", "execute", `--id=${id}`, "--rawOutput"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 600_000 }) };
   } catch (e) {
     return { ok: false, text: `${e.stdout ?? ""}\n${e.stderr ?? ""}` };
   }
