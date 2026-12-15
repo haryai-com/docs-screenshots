@@ -1,0 +1,18 @@
+model = "deepseek-v4.1-flash-1214"
+model_provider = "haryai"
+forced_login_method = "api"
+model_reasoning_effort = "high"
+
+[model_providers.haryai]
+name = "HaryAI"
+base_url = "https://api.haryai.com/v1"
+wire_api = "responses"
+experimental_bearer_token = "<your HaryAI key>"
+model_catalog_url = "https://api.haryai.com/v1/models"
+
+[features]
+image_generation = false
+
+[memories]
+extract_model = "deepseek-flash"
+consolidation_model = "deepseek-flash"
