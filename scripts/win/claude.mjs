@@ -19,7 +19,7 @@ const MESSAGE = zh ? "你好，用一句话回复我" : "Hi, reply in one senten
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 // The model's name under the composer: the routed models (deepseek-…) by
 // default, Claude's own labels (Sonnet 5.5…) on the direct card (FLOW direct).
-const MODEL_RE = process.env.FLOW === "direct" ? /^(Claude )?(Opus|Sonnet|Haiku|Fable) \d/ : /^deepseek-/;
+const MODEL_RE = process.env.FLOW === "direct" ? /^(Claude )?(Opus|Sonnet|Haiku|Fable) \d/ : /^deepsee(?:k-|Q'4\.1-flash-1214\b)/i;
 
 // The workflow has opened Claude; the composer shows the routed model's name.
 const label = await find(MODEL_RE, { wait: 90000, last: true });
