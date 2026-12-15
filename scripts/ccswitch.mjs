@@ -20,6 +20,9 @@ import { shot } from "./mark.mjs";
 const [exe, lang = "en"] = process.argv.slice(2);
 const links = JSON.parse(process.env.CCSWITCH_LINKS ?? "{}");
 if (!exe || !links.codex) throw new Error("usage: CCSWITCH_LINKS=… node scripts/ccswitch.mjs <cc-switch.exe> <en|zh>");
+const pinned = new URL(links["claude-desktop"]);
+for (const slot of ["model", "sonnetModel"]) pinned.searchParams.set(slot, "deepseek-v4.1-flash-1214");
+links["claude-desktop"] = pinned.toString();
 const OUT = `out/ccswitch/${lang}`;
 const FLOW = process.env.FLOW || "route";
 // FLOW reimport: the first Claude Desktop import stands for an older link
