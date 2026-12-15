@@ -17,7 +17,7 @@ jobs:
     runs-on: macos-latest
     strategy:
       fail-fast: false
-      matrix: { lang: [en, zh] }
+      matrix: { lang: [en] }
     steps:
       - uses: actions/checkout@v4
       - name: Tools

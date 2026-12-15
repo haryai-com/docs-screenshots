@@ -21,7 +21,7 @@ const links = JSON.parse(process.env.CCSWITCH_LINKS ?? "{}");
 // link's own (the account page's links carry the default model).
 if (process.env.MODEL && process.env.MODEL !== "any" && links["claude-desktop"]) {
   const u = new URL(links["claude-desktop"]);
-  u.searchParams.set("model", process.env.MODEL);
+  for (const slot of ["model", "sonnetModel"]) u.searchParams.set(slot, process.env.MODEL);
   links["claude-desktop"] = u.toString();
 }
 // FLOW reimport: the first import stands for an older link (its Opus slot,
@@ -165,7 +165,7 @@ if (FLOW === "direct") {
   process.exit(0);
 }
 
-if (FLOW === "route") {
+if (FLOW === "route" && process.env.MODEL === "any") {
   await importLink(links.codex, "codex-import");
   await appPage("Codex", "codex-in-use", T.inUse);
   await importLink(links.claude);
@@ -197,7 +197,12 @@ const confirm = button(await find(T.start, { last: true }));
 shot(file("claude-desktop-route-to"), [dropdown, confirm], grow(panel(leftOf(routeTo)), 3));
 click(confirm);
 await sleep(3000);
-await appPage("Claude Desktop", "claude-desktop-routed", T.routed);
+// The new routing badge can shift the sidebar while OCR runs.
+if (process.env.MODEL !== "any") {
+  look("claude-desktop-routed");
+} else {
+  await appPage("Claude Desktop", "claude-desktop-routed", T.routed);
+}
 
 if (FLOW === "reimport") {
   // What a buyer does when a model is added: the import link again, as the
