@@ -16,8 +16,10 @@
         "max": 45
       },
       "api": "ark",
+      "nativeApi": "kling",
+      "audio": "always",
       "references": {
-        "image": 2,
+        "image": 0,
         "video": 0,
         "audio": 0,
         "seconds": 0
@@ -40,9 +42,7 @@
       },
       "billing": {
         "share": 0.8
-      },
-      "audio": "always",
-      "nativeApi": "kling"
+      }
     },
     {
       "id": "kling-4.5-preview",
@@ -59,8 +59,10 @@
         "max": 45
       },
       "api": "ark",
+      "nativeApi": "kling",
+      "audio": "always",
       "references": {
-        "image": 2,
+        "image": 0,
         "video": 0,
         "audio": 0,
         "seconds": 0
@@ -71,7 +73,7 @@
         "unit": "USD per second of output",
         "perSecond": {
           "480p": 0.04312,
-          "1080p": 0.1734
+          "1080p": 0.17336
         }
       },
       "officialPrice": {
@@ -83,9 +85,7 @@
       },
       "billing": {
         "share": 0.88
-      },
-      "audio": "always",
-      "nativeApi": "kling"
+      }
     }
   ]
 }

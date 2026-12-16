@@ -1,7 +1,7 @@
-name: Kling client contracts
+name: Kling client contracts (review fixes, default branches)
 on:
   push:
-    branches: [check/kling-4-5]
+    branches: [check/kling-review-fixes]
 jobs:
   requests:
     runs-on: ubuntu-latest
@@ -12,9 +12,9 @@ jobs:
       - name: Check out the candidate packages
         run: |
           for repo in plugins dsh-plugin-haryai beeftv-plugin-haryai chrome-extension; do
-            git clone --depth 1 --branch check/kling-4-5 https://github.com/haryai-com/$repo.git "$repo"
+            git clone --depth 1 https://github.com/haryai-com/$repo.git "$repo"
           done
-          git clone --depth 1 --branch check/kling-4-5 https://github.com/sunsiyuan/newapi-plugin-haryai.git newapi-plugin-haryai
+          git clone --depth 1 https://github.com/sunsiyuan/newapi-plugin-haryai.git newapi-plugin-haryai
       - name: Record both editions' request bodies
         run: node scripts/kling-client-contracts.mjs
       - name: Chrome extension tests
@@ -29,14 +29,17 @@ jobs:
   n8n:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - name: Build the community node
         run: |
-          git clone --depth 1 --branch check/kling-4-5 https://github.com/haryai-com/n8n-nodes-haryai.git
+          git clone --depth 1 https://github.com/haryai-com/n8n-nodes-haryai.git
           cd n8n-nodes-haryai
           npm install
+          npm run lint
           npm run build
+          node ../scripts/n8n-kling-review.cjs
   comfyui:
     runs-on: ubuntu-latest
     steps:
@@ -44,7 +47,7 @@ jobs:
         with: { python-version: "3.12" }
       - name: Check the ComfyUI node
         run: |
-          git clone --depth 1 --branch check/kling-4-5 https://github.com/haryai-com/comfyui-haryai.git
+          git clone --depth 1 https://github.com/haryai-com/comfyui-haryai.git
           python -m pip install numpy pillow
           python -m compileall -q comfyui-haryai
           python - <<'PY'
@@ -67,4 +70,15 @@ jobs:
               node = next(c for c in classes if 'model' in c.INPUT_TYPES()['required'])
               body = node().run('Paper boat',label,'1080p','16:9',3,False,True,0,api_key='fixture')
               assert (body['model'],body['duration'],body['resolution'],body['generate_audio']) == (key,3,'480p',True)
+              assert 'return_last_frame' not in body
+              try:
+                  node().run('Paper boat',label,'480p','16:9',3,False,False,0,api_key='fixture',reference_images=object())
+                  raise SystemExit('reference images accepted on ' + label)
+              except ValueError as e:
+                  assert 'takes no reference images' in str(e), e
+          spec = HaryVideo = next(c for c in classes if 'model' in c.INPUT_TYPES()['required']).INPUT_TYPES()['required']
+          default = spec['resolution'][1]['default']
+          assert all(default in m['resolutions'] for m in video.values()), default
+          assert 'faces' not in spec['model'][1]['tooltip']
+          print('ComfyUI Kling checks passed, default resolution', default)
           PY
