@@ -28,6 +28,13 @@ jobs:
       - name: Set up HaryAI as the reference says
         env: { HARYAI_FORMAT_KEY: "${{ secrets.HARYAI_FORMAT_KEY }}" }
         run: scripts/opendesign-tv.sh
+      - name: A clip onto the canvas with opentv_import_asset
+        run: |
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          ffmpeg -loglevel error -f lavfi -i testsrc=duration=2:size=640x360:rate=24 -pix_fmt yuv420p "$RUNNER_TEMP/clip.mp4"
+          cp scripts/opendesign-tv-import.mjs apps/opentv/
+          cd apps/opentv && OPENTV_CONFIG_PATH="$RUNNER_TEMP/opentv/config.json" OPENTV_PROJECTS_DIR="$RUNNER_TEMP/opentv/projects" \
+            OPENTV_TELEMETRY=0 DO_NOT_TRACK=1 node opendesign-tv-import.mjs "$RUNNER_TEMP/clip.mp4"
       - name: Server log
         if: always()
         run: tail -40 "$RUNNER_TEMP/opentv/server.log"
