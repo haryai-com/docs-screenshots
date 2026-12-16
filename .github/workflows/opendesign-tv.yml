@@ -1,0 +1,33 @@
+name: opendesign-tv
+# OpenDesign TV (nexu-io/opendesign-tv) from source, its server only, set up
+# for HaryAI by following haryai-media's references/opendesign-tv.md through
+# the app's local API (scripts/opendesign-tv.sh) with the $0 format-check key.
+# Nothing is charged.
+on:
+  workflow_dispatch:
+    inputs:
+      repo: { description: "OpenDesign TV repository", default: "nexu-io/opendesign-tv" }
+      ref: { description: "branch, tag or commit", default: "main" }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: "${{ inputs.repo }}", ref: "${{ inputs.ref }}", path: apps/opentv, sparse-checkout: "/*\n!/examples/\n!/docs/assets/", sparse-checkout-cone-mode: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Install and start the server
+        run: |
+          cd apps/opentv && npm ci --ignore-scripts --no-audit --no-fund
+          mkdir -p "$RUNNER_TEMP/opentv"
+          OPENTV_CONFIG_PATH="$RUNNER_TEMP/opentv/config.json" OPENTV_PROJECTS_DIR="$RUNNER_TEMP/opentv/projects" \
+            OPENTV_TELEMETRY=0 DO_NOT_TRACK=1 PORT=41730 nohup npm start > "$RUNNER_TEMP/opentv/server.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:41730/api/providers >/dev/null && break; sleep 2; done
+          git log -1 --format='OpenDesign TV %h %cd %s' --date=short
+      - name: Set up HaryAI as the reference says
+        env: { HARYAI_FORMAT_KEY: "${{ secrets.HARYAI_FORMAT_KEY }}" }
+        run: scripts/opendesign-tv.sh
+      - name: Server log
+        if: always()
+        run: tail -40 "$RUNNER_TEMP/opentv/server.log"
