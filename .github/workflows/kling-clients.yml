@@ -20,7 +20,9 @@ jobs:
       - name: Chrome extension tests
         run: npm --prefix chrome-extension test
       - name: Harness plugin tests
-        run: npm --prefix dsh-plugin-haryai test
+        run: |
+          npm --prefix dsh-plugin-haryai install --ignore-scripts
+          npm --prefix dsh-plugin-haryai test
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: kling-client-requests, path: out/kling }
@@ -33,7 +35,7 @@ jobs:
         run: |
           git clone --depth 1 --branch check/kling-4-5 https://github.com/haryai-com/n8n-nodes-haryai.git
           cd n8n-nodes-haryai
-          npm ci
+          npm install
           npm run build
   comfyui:
     runs-on: ubuntu-latest
@@ -43,11 +45,26 @@ jobs:
       - name: Check the ComfyUI node
         run: |
           git clone --depth 1 --branch check/kling-4-5 https://github.com/haryai-com/comfyui-haryai.git
+          python -m pip install numpy pillow
           python -m compileall -q comfyui-haryai
           python - <<'PY'
-          import runpy
-          video = runpy.run_path('comfyui-haryai/models.py')['VIDEO']
+          import importlib.util
+          import sys
+          from pathlib import Path
+          from types import ModuleType
+          for name in ('torch', 'folder_paths'):
+              sys.modules[name] = ModuleType(name)
+          package = ModuleType('comfy_fixture')
+          package.__path__ = [str(Path('comfyui-haryai').resolve())]
+          sys.modules['comfy_fixture'] = package
+          from comfy_fixture import nodes
+          nodes._run_task = lambda secret, body, *args: body
+          classes = [t for t in vars(nodes).values() if isinstance(t,type) and getattr(t,'RETURN_NAMES',()) == ('video','task_id','last_frame')]
+          video = nodes.VIDEO
           for label, key in [('Kling 4.5 Preview', 'kling-4.5-preview-cn'), ('Kling 4.5 Preview Unlock','kling-4.5-preview')]:
               model = video[label]
               assert (model['id'], model['api'], model['audio'], model['draft']) == (key, 'ark', 'always', True)
+              node = next(c for c in classes if 'model' in c.INPUT_TYPES()['required'])
+              body = node().run('Paper boat',label,'1080p','16:9',3,False,True,0,api_key='fixture')
+              assert (body['model'],body['duration'],body['resolution'],body['generate_audio']) == (key,3,'480p',True)
           PY
