@@ -1,0 +1,53 @@
+name: Kling client contracts
+on:
+  push:
+    branches: [check/kling-4-5]
+jobs:
+  requests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Check out the candidate packages
+        run: |
+          for repo in plugins dsh-plugin-haryai beeftv-plugin-haryai chrome-extension; do
+            git clone --depth 1 --branch check/kling-4-5 https://github.com/haryai-com/$repo.git "$repo"
+          done
+          git clone --depth 1 --branch check/kling-4-5 https://github.com/sunsiyuan/newapi-plugin-haryai.git newapi-plugin-haryai
+      - name: Record both editions' request bodies
+        run: node scripts/kling-client-contracts.mjs
+      - name: Chrome extension tests
+        run: npm --prefix chrome-extension test
+      - name: Harness plugin tests
+        run: npm --prefix dsh-plugin-haryai test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: kling-client-requests, path: out/kling }
+  n8n:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Build the community node
+        run: |
+          git clone --depth 1 --branch check/kling-4-5 https://github.com/haryai-com/n8n-nodes-haryai.git
+          cd n8n-nodes-haryai
+          npm ci
+          npm run build
+  comfyui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Check the ComfyUI node
+        run: |
+          git clone --depth 1 --branch check/kling-4-5 https://github.com/haryai-com/comfyui-haryai.git
+          python -m compileall -q comfyui-haryai
+          python - <<'PY'
+          import runpy
+          video = runpy.run_path('comfyui-haryai/models.py')['VIDEO']
+          for label, key in [('Kling 4.5 Preview', 'kling-4.5-preview-cn'), ('Kling 4.5 Preview Unlock','kling-4.5-preview')]:
+              model = video[label]
+              assert (model['id'], model['api'], model['audio'], model['draft']) == (key, 'ark', 'always', True)
+          PY

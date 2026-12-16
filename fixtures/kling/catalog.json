@@ -1,0 +1,91 @@
+{
+  "apiBase": "https://api.haryai.com",
+  "models": [
+    {
+      "id": "kling-4.5-preview-cn",
+      "kind": "video",
+      "ownedBy": "kling",
+      "name": "Kling 4.5 Preview",
+      "bestFor": "Text or first and last frames, with sound and up to 45 seconds per clip. Draft at 480p, then render at 1080p.",
+      "resolutions": [
+        "480p",
+        "1080p"
+      ],
+      "seconds": {
+        "min": 3,
+        "max": 45
+      },
+      "api": "ark",
+      "references": {
+        "image": 2,
+        "video": 0,
+        "audio": 0,
+        "seconds": 0
+      },
+      "draft": true,
+      "discountPercent": 20,
+      "price": {
+        "unit": "USD per second of output",
+        "perSecond": {
+          "480p": 0.0392,
+          "1080p": 0.1576
+        }
+      },
+      "officialPrice": {
+        "unit": "USD per second of output",
+        "perSecond": {
+          "480p": 0.049,
+          "1080p": 0.197
+        }
+      },
+      "billing": {
+        "share": 0.8
+      },
+      "audio": "always",
+      "nativeApi": "kling"
+    },
+    {
+      "id": "kling-4.5-preview",
+      "kind": "video",
+      "ownedBy": "kling",
+      "name": "Kling 4.5 Preview Unlock",
+      "bestFor": "The international edition for text or first and last frames, with sound and up to 45 seconds per clip.",
+      "resolutions": [
+        "480p",
+        "1080p"
+      ],
+      "seconds": {
+        "min": 3,
+        "max": 45
+      },
+      "api": "ark",
+      "references": {
+        "image": 2,
+        "video": 0,
+        "audio": 0,
+        "seconds": 0
+      },
+      "draft": true,
+      "discountPercent": 12,
+      "price": {
+        "unit": "USD per second of output",
+        "perSecond": {
+          "480p": 0.04312,
+          "1080p": 0.1734
+        }
+      },
+      "officialPrice": {
+        "unit": "USD per second of output",
+        "perSecond": {
+          "480p": 0.049,
+          "1080p": 0.197
+        }
+      },
+      "billing": {
+        "share": 0.88
+      },
+      "audio": "always",
+      "nativeApi": "kling"
+    }
+  ]
+}
