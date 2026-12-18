@@ -2,7 +2,10 @@ name: claude-probe
 # What Claude Desktop does on Windows once CC Switch routes it to HaryAI
 # (scripts/ccswitch.mjs, then scripts/win/claude-probe.mjs): screens read with
 # Windows' own OCR. Nothing is sent and nobody signs in.
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      look: { description: "settings: Settings > Customize > Connectors and its add card, then Developer", default: "" }
 jobs:
   probe:
     runs-on: windows-latest
@@ -52,6 +55,7 @@ jobs:
           Start-Process "shell:AppsFolder\$($app.AppID)"
       - name: Probe
         shell: bash
+        env: { LOOK: "${{ inputs.look }}" }
         run: node scripts/win/claude-probe.mjs
       - uses: actions/upload-artifact@v4
         if: always()
