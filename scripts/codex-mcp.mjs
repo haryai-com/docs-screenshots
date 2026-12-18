@@ -83,6 +83,15 @@ const MESSAGE = zh
   : "Use the HaryAI tools to make one image: a red paper boat on a calm lake at sunrise, soft light. Model dola-seedream-5-5-261028, 16:9, 1K, one image. Quote it first, and if it's under $0.02 go ahead.";
 const { browser, app } = await codexAnswer(MESSAGE, { approve: true, waitSeconds: 240 });
 const buttons = () => app.evaluate(() => [...document.querySelectorAll("button,a,[role=tab],[role=menuitem]")].filter((b) => b.offsetParent).map((b) => b.innerText.trim()).filter(Boolean).slice(0, 40));
+// The image in the thread: wait for it to load, log what each <img> did.
+for (let i = 0; i < 20; i++) {
+  const imgs = await app.evaluate(() => [...document.querySelectorAll("main img")].map((im) => ({ src: im.currentSrc.slice(0, 80), done: im.complete, w: im.naturalWidth })));
+  if (i % 5 === 0 || imgs.some((x) => x.w > 0)) log("images", JSON.stringify(imgs));
+  if (imgs.some((x) => x.w > 0)) break;
+  await sleep(1500);
+}
+await app.evaluate(() => document.querySelector("main [class*=overflow-y]")?.scrollTo?.(0, 1e6)).catch(() => {});
+await sleep(1000);
 await app.screenshot({ path: file("thread") });
 writeFileSync(`${OUT}/thread.txt`, await app.evaluate(() => document.querySelector("main")?.innerText ?? ""));
 
@@ -94,14 +103,13 @@ const clickText = async (re) => {
   await sleep(2000);
   return true;
 };
-await app.keyboard.press("Control+Comma");
-await sleep(2500);
-log("after ctrl+,", JSON.stringify(await buttons()));
-if (!(await clickText(/^(MCP servers|MCP 服务器)$/))) {
-  await clickText(/^(Settings|设置)$/);
-  log("after settings", JSON.stringify(await buttons()));
-  await clickText(/^(MCP servers|MCP 服务器)$/);
-}
+// The account menu at the bottom left (its label is the profile's name,
+// "HaryAI" on CC Switch's config) holds Settings.
+await clickText(/^HaryAI$/);
+log("account menu", JSON.stringify(await buttons()));
+await clickText(/^(Settings|设置)$/);
+log("settings", JSON.stringify(await buttons()));
+await clickText(/^(MCP servers|MCP 服务器|MCP)$/);
 await sleep(2000);
 log("mcp page", JSON.stringify(await buttons()));
 await app.screenshot({ path: file("mcp-servers") });
