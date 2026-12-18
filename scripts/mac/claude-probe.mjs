@@ -29,4 +29,19 @@ for (const t of [5, 15, 30, 60]) {
   await sleep(t === 5 ? 5000 : 10000);
   keep(`at-${t}s`);
 }
+// LOOK=settings (2026-12-18): does gateway mode (Claude-3p) have the
+// Connectors page, where a remote MCP server is added by URL? Only looks.
+if (process.env.LOOK === "settings") {
+  const { execFileSync } = await import("node:child_process");
+  execFileSync("osascript", ["-e", 'tell application "Claude" to activate', "-e", 'tell application "System Events" to keystroke "," using command down']);
+  await sleep(4000);
+  keep("settings");
+  for (const want of [/^(Connectors|连接器)$/, /^(Developer|开发者)$/, /^(Extensions|扩展)$/]) {
+    const b = await find(want, { wait: 5000 }).catch(() => null);
+    if (!b) { console.log("== not found:", want); continue; }
+    click(button(b));
+    await sleep(3000);
+    keep(`settings-${String(want).replace(/[^A-Za-z]/g, "").slice(0, 12).toLowerCase()}`);
+  }
+}
 process.exit(0);

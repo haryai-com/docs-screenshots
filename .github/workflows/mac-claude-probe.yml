@@ -2,7 +2,10 @@ name: mac-claude-probe
 # What Claude Desktop does on a fresh Mac once CC Switch routes it to HaryAI
 # (scripts/mac/ccswitch.mjs, then scripts/mac/claude-probe.mjs). Nothing is
 # sent and nobody signs in.
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      look: { description: "settings: open Settings and its Connectors / Developer / Extensions pages", default: "" }
 jobs:
   probe:
     runs-on: macos-latest
@@ -38,7 +41,7 @@ jobs:
           osascript -e 'tell application "System Events" to set visible of process "cc-switch" to false'
           sw_vers; defaults read /Applications/Claude.app/Contents/Info.plist LSMinimumSystemVersion || true
           spctl -a -vv /Applications/Claude.app 2>&1 | head -3 || true
-          node scripts/mac/claude-probe.mjs
+          LOOK="${{ inputs.look }}" node scripts/mac/claude-probe.mjs
           echo "== processes"; pgrep -fl Claude | cut -c1-160 | head -5 || true
           ls ~/Library/Logs/Claude* 2>/dev/null && tail -n 40 ~/Library/Logs/Claude*/*.log 2>/dev/null | sed -E 's/(sk-[A-Za-z0-9_-]{6})[A-Za-z0-9_-]+/\1…/g' | cut -c1-300 || true
       - uses: actions/upload-artifact@v4
