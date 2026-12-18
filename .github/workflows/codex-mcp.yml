@@ -1,0 +1,51 @@
+name: codex-mcp
+# HaryAI's MCP server in Codex on Windows (scripts/codex-mcp.mjs): added and
+# signed in with the Codex CLI, the app's MCP servers settings shot, one
+# Seedream 5.5 1K image made through it (~$0.016 on the HaryAI test account,
+# the chat on the demo key). Needs the secret HARYAI_TEST_SESSION for the
+# run (the test account's site cookies, made on the Mac; delete it after).
+# Artifacts: out/codex-mcp/<lang>/.
+on:
+  workflow_dispatch:
+    inputs:
+      lang: { description: "en or zh", default: "en" }
+jobs:
+  shots:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i playwright-core@1 && npm i -g @openai/codex
+      - name: CC Switch
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}", MSYS_NO_PATHCONV: "1" }
+        run: |
+          gh release download -R farion1231/cc-switch -p '*-Windows-Portable.zip' -D dl
+          mkdir -p apps/ccswitch && 7z x -y -oapps/ccswitch dl/CC-Switch-*.zip >/dev/null
+          mkdir -p "$APPDATA/Claude" && echo '{}' > "$APPDATA/Claude/claude_desktop_config.json"
+          for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v cc-switch.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
+      - name: Import
+        shell: bash
+        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}" }
+        # Only Codex's import matters here; the script's later Claude steps may trip on a new CC Switch.
+        run: node scripts/ccswitch.mjs apps/ccswitch/cc-switch.exe ${{ inputs.lang }} || echo "::warning::ccswitch.mjs failed; going on if Codex's config is written"
+      - name: Codex config
+        shell: bash
+        run: test -f "$USERPROFILE/.codex/config.toml" && sed -E -e 's/(token|key)( *= *")[^"]+/\1\2…/I' -e 's/sk-[A-Za-z0-9_-]+/sk-…/g' "$USERPROFILE/.codex/config.toml"
+      - name: ChatGPT
+        shell: pwsh
+        run: |
+          $base = 'https://persistent.oaistatic.com/codex-app-prod'
+          Invoke-WebRequest "$base/ChatGPT-x64.msix" -OutFile ChatGPT.msix
+          Invoke-WebRequest "$base/ChatGPT-License.xml" -OutFile ChatGPT-License.xml
+          try { Add-AppxPackage -Path .\ChatGPT.msix -ErrorAction Stop; 'Add-AppxPackage ok' }
+          catch { "Add-AppxPackage: $_"; Add-AppxProvisionedPackage -Online -PackagePath .\ChatGPT.msix -LicensePath .\ChatGPT-License.xml -Regions all }
+      - name: MCP
+        timeout-minutes: 20
+        shell: bash
+        env: { HARYAI_TEST_SESSION: "${{ secrets.HARYAI_TEST_SESSION }}" }
+        run: node scripts/codex-mcp.mjs ${{ inputs.lang }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "codex-mcp-${{ inputs.lang }}", path: out }

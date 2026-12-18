@@ -1,0 +1,98 @@
+// HaryAI's MCP server in Codex (the ChatGPT desktop app on Windows), end to
+// end: the server added and signed in with the Codex CLI (they share
+// ~/.codex), the app's MCP servers settings shot, then one image made
+// through the server and the thread shot (out/codex-mcp/<lang>/NN-name.png).
+// CC Switch has imported HaryAI first (the app's chat model). The sign-in
+// uses a HaryAI test account's session (secret HARYAI_TEST_SESSION: the
+// site's cookies, made on the Mac for one run, then deleted): Chromium
+// opens the authorize link with them and clicks Allow on haryai.com.
+// Spend: one Seedream 5.5 1K image (~$0.016) on the test account, plus the
+// chat on the demo key.
+//
+//   node scripts/codex-mcp.mjs <en|zh>
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { chromium } from "playwright-core";
+import { codexAnswer, log } from "./codex-app.mjs";
+
+const lang = process.argv[2] ?? "en";
+const zh = lang === "zh";
+const OUT = `out/codex-mcp/${lang}`;
+mkdirSync(OUT, { recursive: true });
+let n = 0;
+const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const MCP = "https://haryai.com/api/mcp";
+
+// 1. The server, added and signed in from the CLI.
+const sh = (cmd) => execFileSync("bash", ["-c", cmd], { stdio: ["ignore", "pipe", "pipe"] }).toString();
+log(sh(`codex mcp add haryai --url ${MCP} 2>&1 || true`));
+log(sh("codex mcp list 2>&1 || true"));
+const login = spawn("bash", ["-c", "codex mcp login haryai --no-browser 2>&1"], { stdio: ["ignore", "pipe", "pipe"] });
+let out = "";
+login.stdout.on("data", (d) => { out += d; process.stdout.write(d); });
+let url = "";
+for (let i = 0; i < 60 && !url; i++) {
+  await sleep(1000);
+  url = (out.match(/https:\/\/\S+oauth\/authorize\S+/) ?? [])[0] ?? "";
+}
+if (!url) throw new Error(`no authorize link from codex mcp login: ${out.slice(0, 500)}`);
+log("authorize link found");
+
+const cookies = JSON.parse(process.env.HARYAI_TEST_SESSION || "[]");
+if (!cookies.length) throw new Error("HARYAI_TEST_SESSION is empty");
+const chrome = await chromium.launch({ channel: "chrome", headless: true });
+const ctx = await chrome.newContext({ viewport: { width: 1100, height: 720 }, locale: zh ? "zh-CN" : "en-US" });
+await ctx.addCookies(cookies.map((c) => ({ name: c.name, value: c.value, domain: "haryai.com", path: "/", secure: true, sameSite: "Lax" })));
+const page = await ctx.newPage();
+await page.goto(url).catch(() => {});
+await page.waitForURL(/oauth\/consent/, { timeout: 30000 }).catch(() => {});
+await sleep(2000);
+log("at", page.url().replace(/authorization_id=[^&]+/, "authorization_id=…"));
+await page.evaluate(() => { for (const el of document.querySelectorAll("main header p")) if (el.textContent.includes("@")) el.style.filter = "blur(5px)"; }).catch(() => {});
+await page.screenshot({ path: file("consent") });
+await page.getByRole("button", { name: zh ? "允许" : "Allow" }).click();
+// Allow sends the browser to the CLI's localhost callback.
+for (let i = 0; i < 30 && login.exitCode === null; i++) await sleep(1000);
+log("codex mcp login exit", login.exitCode, out.slice(-300));
+await chrome.close();
+log(sh("codex mcp list 2>&1 || true"));
+
+// 2. The app: its MCP servers settings, then one image.
+const ps = (cmd) => execFileSync("powershell", ["-NoProfile", "-Command", cmd]).toString().trim();
+const exe = ps("$p = Get-AppxPackage | Where-Object { $_.Name -match 'OpenAI|ChatGPT|Codex' } | Select-Object -First 1; " +
+  "$a = @((Get-AppxPackageManifest $p).Package.Applications.Application)[0]; Join-Path $p.InstallLocation $a.Executable");
+spawn(exe, ["--remote-debugging-port=9333", `--lang=${zh ? "zh-CN" : "en-US"}`], { detached: true, stdio: "ignore" }).unref();
+
+const MESSAGE = zh
+  ? "用 HaryAI 的工具出一张图：平静湖面上的一只红色纸船，日出，柔光。模型用 dola-seedream-5-5-261028，16:9，1K，一张。先报价，低于 0.02 美元就直接生成。"
+  : "Use the HaryAI tools to make one image: a red paper boat on a calm lake at sunrise, soft light. Model dola-seedream-5-5-261028, 16:9, 1K, one image. Quote it first, and if it's under $0.02 go ahead.";
+const { browser, app } = await codexAnswer(MESSAGE, { approve: true, waitSeconds: 240 });
+const buttons = () => app.evaluate(() => [...document.querySelectorAll("button,a,[role=tab],[role=menuitem]")].filter((b) => b.offsetParent).map((b) => b.innerText.trim()).filter(Boolean).slice(0, 40));
+await app.screenshot({ path: file("thread") });
+writeFileSync(`${OUT}/thread.txt`, await app.evaluate(() => document.querySelector("main")?.innerText ?? ""));
+
+// Settings > MCP servers: found by their words, every step logged.
+const clickText = async (re) => {
+  const loc = app.getByText(re).filter({ visible: true });
+  if (!(await loc.count())) return false;
+  await loc.last().click().catch(() => {});
+  await sleep(2000);
+  return true;
+};
+await app.keyboard.press("Control+Comma");
+await sleep(2500);
+log("after ctrl+,", JSON.stringify(await buttons()));
+if (!(await clickText(/^(MCP servers|MCP 服务器)$/))) {
+  await clickText(/^(Settings|设置)$/);
+  log("after settings", JSON.stringify(await buttons()));
+  await clickText(/^(MCP servers|MCP 服务器)$/);
+}
+await sleep(2000);
+log("mcp page", JSON.stringify(await buttons()));
+await app.screenshot({ path: file("mcp-servers") });
+
+await sleep(10_000);
+await browser.close().catch(() => {});
+console.log(`${n} screenshots in ${OUT}`);
+process.exit(0);

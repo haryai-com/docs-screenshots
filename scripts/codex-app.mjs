@@ -9,7 +9,7 @@ export const log = (...a) => console.log(new Date().toISOString().slice(11, 19),
 
 /** Connects, gets to Codex's composer, sends `MESSAGE`; returns the browser,
  *  the page, and locators for the answer and the model under the composer. */
-export async function codexAnswer(MESSAGE) {
+export async function codexAnswer(MESSAGE, { approve = false, waitSeconds = 120 } = {}) {
   let browser;
   for (let i = 0; i < 60 && !browser; i++) {
     await sleep(1000);
@@ -63,13 +63,16 @@ export async function codexAnswer(MESSAGE) {
   // by its words (the thread's markup has no stable roles).
   await sleep(5000);
   let reply = "";
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < Math.ceil(waitSeconds / 3); i++) {
     await sleep(3000);
+    // approve (codex-mcp.mjs): an MCP tool call waits for a yes in the thread.
+    if (approve) await tryText(/^(Allow|Approve|Run|Yes|Always allow|Allow once|允许|批准|运行|是|始终允许|允许一次)$/);
     const busy = await app.getByText(/^(Thinking|思考中|正在思考)/).first().isVisible().catch(() => false);
     const text = await app.evaluate(() => document.querySelector("main")?.innerText ?? "");
     const after = text.split(MESSAGE).pop();
     log("thread", busy, JSON.stringify(after.slice(0, 200)));
-    if (!busy && i > 1) break;
+    // With MCP tools the thread goes quiet between calls: wait for the file link.
+    if (!busy && i > 1 && (!approve || /media\.haryai\.com|Failed|失败/.test(after))) break;
   }
   // The answer follows the screen reader's "ChatGPT said:" line.
   const thread = await app.evaluate(() => document.querySelector("main")?.innerText ?? "");
@@ -77,6 +80,7 @@ export async function codexAnswer(MESSAGE) {
   // (and, while it lands, a "Response complete:" line for screen readers)
   reply = reply.replace(/^(Response complete|回复已完成)[:：]\s*/, "");
   log("answer", reply);
+  if (!reply && approve) return { browser, app, answer: null, model: null, reply };
   if (!reply) throw new Error("no answer");
   const answer = app.getByText(reply, { exact: true }).filter({ visible: true }).last();
   // The model under the composer: its name once the app shows it (on
