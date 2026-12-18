@@ -36,7 +36,9 @@ if (process.env.LOOK === "settings") {
   execFileSync("osascript", ["-e", 'tell application "Claude" to activate', "-e", 'tell application "System Events" to keystroke "," using command down']);
   await sleep(4000);
   keep("settings");
-  for (const want of [/^(Connectors|连接器)$/, /^(Developer|开发者)$/, /^(Extensions|扩展)$/]) {
+  // OCR reads an icon in front of a label as a character ("及 Developer"), so
+  // the labels are matched at the end of the line. Customize holds Connectors on claude.ai.
+  for (const want of [/(^|\s)(Customize|自定义)$/, /(^|\s)(Connectors|连接器)$/, /(^|\s)(Developer|开发者)$/]) {
     const b = await find(want, { wait: 5000 }).catch(() => null);
     if (!b) { console.log("== not found:", want); continue; }
     click(button(b));
