@@ -25,10 +25,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MCP = "https://haryai.com/api/mcp";
 
 // 1. The server, added and signed in from the CLI.
-const sh = (cmd) => execFileSync("bash", ["-c", cmd], { stdio: ["ignore", "pipe", "pipe"] }).toString();
-log(sh(`codex mcp add haryai --url ${MCP} 2>&1 || true`));
-log(sh("codex mcp list 2>&1 || true"));
-const login = spawn("bash", ["-c", "codex mcp login haryai --no-browser 2>&1"], { stdio: ["ignore", "pipe", "pipe"] });
+// Every CLI call printed as it runs and cut off after a minute (a first run
+// hung silently for 20 minutes on 2026-12-19).
+const sh = (cmd) => { log("$", cmd); try { execFileSync("bash", ["-c", `timeout 60 ${cmd} </dev/null 2>&1`], { stdio: ["ignore", "inherit", "inherit"] }); } catch (e) { log("exit", e.status); } };
+sh("command -v codex; codex --version");
+sh(`codex mcp add haryai --url ${MCP}`);
+sh("codex mcp list");
+log("$ codex mcp login haryai --no-browser");
+const login = spawn("bash", ["-c", "codex mcp login haryai --no-browser </dev/null 2>&1"], { stdio: ["ignore", "pipe", "pipe"] });
+login.stderr.on("data", (d) => process.stdout.write(d));
 let out = "";
 login.stdout.on("data", (d) => { out += d; process.stdout.write(d); });
 let url = "";
@@ -56,7 +61,7 @@ await page.getByRole("button", { name: zh ? "允许" : "Allow" }).click();
 for (let i = 0; i < 30 && login.exitCode === null; i++) await sleep(1000);
 log("codex mcp login exit", login.exitCode, out.slice(-300));
 await chrome.close();
-log(sh("codex mcp list 2>&1 || true"));
+sh("codex mcp list");
 
 // 2. The app: its MCP servers settings, then one image.
 const ps = (cmd) => execFileSync("powershell", ["-NoProfile", "-Command", cmd]).toString().trim();
