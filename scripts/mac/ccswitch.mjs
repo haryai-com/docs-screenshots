@@ -140,7 +140,8 @@ async function appPage(app, name, status) {
   click(await find(app === "Claude Desktop" ? SIDEBAR_DESKTOP : app, { within: { ...win(), width: 200 } }));
   await sleep(2000);
   const url = await find("haryai.com", { within: { ...win(), x: win().x + 200 } });
-  const badge = await find(status, { within: { x: url.x, y: url.y - 30, width: 1200, height: 60 } });
+  // 4.0.58 (2026-12-18) cuts the card's "Routing" badge to "Rou…".
+  const badge = await find(status === "Routing" ? /^(\d+\s)?Rou/ : status, { within: { x: url.x, y: url.y - 30, width: 1200, height: 60 } });
   const title = await find("HaryAI", { within: { x: url.x - 10, y: url.y - 40, width: 300, height: 40 } });
   const w = win();
   shot(file(name), [grow(around(title, url, badge), 6)], { x: w.x, y: w.y, width: w.width, height: Math.min(w.height, url.y + url.height + 80 - w.y) });
