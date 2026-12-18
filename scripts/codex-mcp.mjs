@@ -131,7 +131,19 @@ await navClick(/^(Plugins|插件)$/);
 await sleep(2000);
 log("plugins page", JSON.stringify(await app.evaluate(() => document.body.innerText.slice(0, 1500))));
 await app.screenshot({ path: file("plugins") });
-await clickText(/^(MCP servers|MCP 服务器|MCP)$/) || await clickText(/^haryai$/);
+// Plugins' "Add" menu (Codex 26.1216): what it offers, then its MCP form, left unsaved.
+if (LOOK_ONLY) {
+  await app.getByRole("button", { name: /^(Add|添加)/ }).filter({ visible: true }).last().click().catch(() => {});
+  await sleep(1500);
+  log("add menu", JSON.stringify(await buttons()));
+  await app.screenshot({ path: file("plugins-add") });
+  await clickText(/MCP/);
+  await sleep(2000);
+  log("mcp form", JSON.stringify(await app.evaluate(() => document.body.innerText.slice(-1500))));
+  log("mcp form inputs", JSON.stringify(await app.evaluate(() => [...document.querySelectorAll("input,textarea,select,[role=radio],[role=combobox]")].filter((e) => e.offsetParent).map((e) => ({ tag: e.tagName, ph: e.getAttribute("placeholder"), label: e.getAttribute("aria-label"), value: e.value })))));
+  await app.screenshot({ path: file("plugins-add-mcp") });
+  await app.keyboard.press("Escape");
+}
 await app.screenshot({ path: file("plugins-mcp") });
 await navClick(/^(Configuration|配置)$/);
 log("configuration page", JSON.stringify(await app.evaluate(() => document.body.innerText.slice(0, 1500))));
