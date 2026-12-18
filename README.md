@@ -94,6 +94,19 @@ group), `TUNNEL_PASS` (the `explore` probe only). `CCMAX_LINKS` (mac-claude `lin
 
 ## Probes
 
+`mac-claude-probe -f look=settings` / `claude-probe -f look=settings`
+(2026-12-18): where a remote MCP server goes in Claude Desktop's gateway mode.
+macOS 18.35: Settings > Customize > Connectors shows only an "Add your first
+connectors" card, no "+ Add" like claude.ai; Developer is "Local MCP servers"
+(Edit config). Windows 19.39: Settings has no Customize at all (Account,
+Usage, Appearance, Your Claude, Notifications, Privacy, Plugins, Code,
+Desktop app, Developer). So the connector screens move between versions and
+modes; /mcp shows only our consent page. CC Switch 4.0.58 (same day) cut the
+card's "Routing" badge to "Rou…" (fixed in mac ccswitch.mjs) and the
+"Claude Des…" sidebar click landed on Claude Code; `mac-claude` and
+`claude` need that click fixed before the next /docs run. macOS runners
+were unavailable twice that evening ("not acquired by Runner"); Windows ran.
+
 `probe`, `explore`, `ccswitch-probe`, `mac-probe`, `mac-codex-probe`,
 `mac-claude-probe`, `claude-probe`: one-off looks at a new app (what it shows,
 what it writes), kept as starting points for the next one. `mac-codex-probe`
