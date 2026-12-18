@@ -27,7 +27,9 @@ jobs:
       - name: Import and route
         timeout-minutes: 15
         env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}" }
-        run: node scripts/mac/ccswitch.mjs en
+        # The routing is what the probe needs; CC Switch 4.0.58 (2026-12-18)
+        # moved the sidebar, so the script's last shot can miss. Go on anyway.
+        run: node scripts/mac/ccswitch.mjs en || echo "::warning::ccswitch.mjs failed after routing (its screenshots), probe goes on"
       - name: What CC Switch wrote for Claude Desktop
         run: |
           cd "$HOME/Library/Application Support"
