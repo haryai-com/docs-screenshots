@@ -114,7 +114,12 @@ log("account menu", JSON.stringify(await buttons()));
 await clickText(/^(Settings|设置)$/);
 log("settings", JSON.stringify(await buttons()));
 // No "MCP servers" in Settings' menu on 26.12 (2026-12-19): MCP servers sit under Connections.
-await clickText(/^(MCP servers|MCP 服务器)$/) || await clickText(/^(Connections|连接)$/);
+// Connections is SSH (2026-12-19). Codex files MCP servers as plugins: Plugins, then whatever it lists.
+await clickText(/^(MCP servers|MCP 服务器)$/) || await clickText(/^(Plugins|插件)$/);
+await sleep(2000);
+log("plugins page", JSON.stringify(await app.evaluate(() => document.body.innerText.slice(0, 1500))));
+await app.screenshot({ path: file("plugins") });
+await clickText(/^(MCP servers|MCP 服务器|MCP)$/) || await clickText(/^haryai$/);
 await sleep(2000);
 log("mcp page", JSON.stringify(await buttons()));
 await app.screenshot({ path: file("mcp-servers") });
