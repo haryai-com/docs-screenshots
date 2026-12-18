@@ -28,11 +28,14 @@ const MCP = "https://haryai.com/api/mcp";
 // Every CLI call printed as it runs and cut off after a minute (a first run
 // hung silently for 20 minutes on 2026-12-19).
 const sh = (cmd) => { log("$", cmd); try { execFileSync("bash", ["-c", `timeout 60 ${cmd} </dev/null 2>&1`], { stdio: ["ignore", "inherit", "inherit"] }); } catch (e) { log("exit", e.status); } };
-sh("command -v codex; codex --version");
-sh(`codex mcp add haryai --url ${MCP}`);
-sh("codex mcp list");
-log("$ codex mcp login haryai --no-browser");
-const login = spawn("bash", ["-c", "codex mcp login haryai --no-browser </dev/null 2>&1"], { stdio: ["ignore", "pipe", "pipe"] });
+sh("codex --version");
+// `codex mcp add` finds the server's OAuth and starts the sign-in itself: it
+// prints the authorize link and listens on 127.0.0.1 for the callback. Its
+// stdin stays open: if the callback misses the listener, the callback URL the
+// browser reached is written there (what `--no-browser` asks for). Run
+// 2026-12-19: `codex mcp login --no-browser` with stdin closed quits at once.
+log("$ codex mcp add haryai --url", MCP);
+const login = spawn("bash", ["-c", `codex mcp add haryai --url ${MCP} 2>&1`], { stdio: ["pipe", "pipe", "pipe"] });
 login.stderr.on("data", (d) => process.stdout.write(d));
 let out = "";
 login.stdout.on("data", (d) => { out += d; process.stdout.write(d); });
@@ -41,7 +44,7 @@ for (let i = 0; i < 60 && !url; i++) {
   await sleep(1000);
   url = (out.match(/https:\/\/\S+oauth\/authorize\S+/) ?? [])[0] ?? "";
 }
-if (!url) throw new Error(`no authorize link from codex mcp login: ${out.slice(0, 500)}`);
+if (!url) throw new Error(`no authorize link from codex mcp add: ${out.slice(0, 500)}`);
 log("authorize link found");
 
 const cookies = JSON.parse(process.env.HARYAI_TEST_SESSION || "[]");
@@ -56,10 +59,16 @@ await sleep(2000);
 log("at", page.url().replace(/authorization_id=[^&]+/, "authorization_id=…"));
 await page.evaluate(() => { for (const el of document.querySelectorAll("main header p")) if (el.textContent.includes("@")) el.style.filter = "blur(5px)"; }).catch(() => {});
 await page.screenshot({ path: file("consent") });
-await page.getByRole("button", { name: zh ? "允许" : "Allow" }).click();
 // Allow sends the browser to the CLI's localhost callback.
-for (let i = 0; i < 30 && login.exitCode === null; i++) await sleep(1000);
-log("codex mcp login exit", login.exitCode, out.slice(-300));
+let callback = "";
+page.on("request", (r) => { if (r.url().startsWith("http://127.0.0.1")) callback = r.url(); });
+await page.getByRole("button", { name: zh ? "允许" : "Allow" }).click();
+for (let i = 0; i < 20 && !callback; i++) await sleep(500);
+log("callback", callback ? callback.replace(/code=[^&]+/, "code=…") : "none");
+for (let i = 0; i < 10 && login.exitCode === null; i++) await sleep(1000);
+if (login.exitCode === null && callback) { log("writing the callback to the CLI"); login.stdin.write(callback + "\n"); }
+for (let i = 0; i < 20 && login.exitCode === null; i++) await sleep(1000);
+log("codex mcp add exit", login.exitCode, out.slice(-300));
 await chrome.close();
 sh("codex mcp list");
 
