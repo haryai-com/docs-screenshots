@@ -44,6 +44,26 @@ if (process.env.LOOK === "settings") {
     click(button(b));
     await sleep(3000);
     keep(`settings-${String(want).replace(/[^A-Za-z]/g, "").slice(0, 12).toLowerCase()}`);
+    // In gateway mode Connectors has no "+ Add", only an "Add your first
+    // connectors" card: what does it open?
+    if (/Customize/.test(String(want))) {
+      const card = await find(/Add your first connectors/, { wait: 5000 }).catch(() => null);
+      if (card) {
+        click(button(card));
+        await sleep(3000);
+        keep("connectors-add");
+        for (const w of [/Add custom connector/, /Custom|Browse|URL/]) {
+          const b = await find(w, { wait: 4000 }).catch(() => null);
+          if (!b) continue;
+          click(button(b));
+          await sleep(3000);
+          keep(`connectors-${String(w).replace(/[^A-Za-z]/g, "").slice(0, 14).toLowerCase()}`);
+          break;
+        }
+        execFileSync("osascript", ["-e", 'tell application "System Events" to key code 53']);
+        await sleep(1500);
+      }
+    }
   }
 }
 process.exit(0);
