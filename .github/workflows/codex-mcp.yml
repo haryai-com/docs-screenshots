@@ -9,6 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       lang: { description: "en or zh", default: "en" }
+      look: { description: "settings: no sign-in, no image, only Settings' pages (free)", default: "" }
 jobs:
   shots:
     runs-on: windows-latest
@@ -44,7 +45,7 @@ jobs:
       - name: MCP
         timeout-minutes: 20
         shell: bash
-        env: { HARYAI_TEST_SESSION: "${{ secrets.HARYAI_TEST_SESSION }}" }
+        env: { HARYAI_TEST_SESSION: "${{ secrets.HARYAI_TEST_SESSION }}", LOOK: "${{ inputs.look }}" }
         run: node scripts/codex-mcp.mjs ${{ inputs.lang }}
       - uses: actions/upload-artifact@v4
         if: always()

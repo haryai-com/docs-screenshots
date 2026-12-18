@@ -24,7 +24,8 @@ const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MCP = "https://haryai.com/api/mcp";
 
-// 1. The server, added and signed in from the CLI.
+const LOOK_ONLY = process.env.LOOK === "settings";
+// 1. The server, added and signed in from the CLI (skipped with LOOK=settings).
 // Every CLI call printed as it runs and cut off after a minute (a first run
 // hung silently for 20 minutes on 2026-12-19).
 const sh = (cmd) => { log("$", cmd); try { execFileSync("bash", ["-c", `timeout 60 ${cmd} </dev/null 2>&1`], { stdio: ["ignore", "inherit", "inherit"] }); } catch (e) { log("exit", e.status); } };
@@ -34,6 +35,7 @@ sh("codex --version");
 // stdin stays open: if the callback misses the listener, the callback URL the
 // browser reached is written there (what `--no-browser` asks for). Run
 // 2026-12-19: `codex mcp login --no-browser` with stdin closed quits at once.
+if (!LOOK_ONLY) {
 log("$ codex mcp add haryai --url", MCP);
 const login = spawn("bash", ["-c", `codex mcp add haryai --url ${MCP} 2>&1`], { stdio: ["pipe", "pipe", "pipe"] });
 login.stderr.on("data", (d) => process.stdout.write(d));
@@ -72,6 +74,7 @@ log("codex mcp add exit", login.exitCode, out.slice(-300));
 await chrome.close();
 sh("codex mcp list");
 
+}
 // 2. The app: its MCP servers settings, then one image.
 const ps = (cmd) => execFileSync("powershell", ["-NoProfile", "-Command", cmd]).toString().trim();
 const exe = ps("$p = Get-AppxPackage | Where-Object { $_.Name -match 'OpenAI|ChatGPT|Codex' } | Select-Object -First 1; " +
@@ -81,7 +84,7 @@ spawn(exe, ["--remote-debugging-port=9333", `--lang=${zh ? "zh-CN" : "en-US"}`],
 const MESSAGE = zh
   ? "用 HaryAI 的工具出一张图：平静湖面上的一只红色纸船，日出，柔光。模型用 dola-seedream-5-5-261028，16:9，1K，一张。先报价，低于 0.02 美元就直接生成。"
   : "Use the HaryAI tools to make one image: a red paper boat on a calm lake at sunrise, soft light. Model dola-seedream-5-5-261028, 16:9, 1K, one image. Quote it first, and if it's under $0.02 go ahead.";
-const { browser, app } = await codexAnswer(MESSAGE, { approve: true, waitSeconds: 240 });
+const { browser, app } = await codexAnswer(LOOK_ONLY ? (zh ? "你好，用一句话回复我" : "Hi, reply in one sentence") : MESSAGE, { approve: true, waitSeconds: LOOK_ONLY ? 60 : 240 });
 const buttons = () => app.evaluate(() => [...document.querySelectorAll("button,a,[role=tab],[role=menuitem]")].filter((b) => b.offsetParent).map((b) => b.innerText.trim()).filter(Boolean).slice(0, 40));
 // The image in the thread: wait for it to load, log what each <img> did.
 for (let i = 0; i < 20; i++) {
@@ -115,11 +118,24 @@ await clickText(/^(Settings|设置)$/);
 log("settings", JSON.stringify(await buttons()));
 // No "MCP servers" in Settings' menu on 26.12 (2026-12-19): MCP servers sit under Connections.
 // Connections is SSH (2026-12-19). Codex files MCP servers as plugins: Plugins, then whatever it lists.
-await clickText(/^(MCP servers|MCP 服务器)$/) || await clickText(/^(Plugins|插件)$/);
+// Settings' own sidebar: the label left of x=260 (General has a "Plugins" toggle too).
+const navClick = async (re) => {
+  const loc = app.getByText(re).filter({ visible: true });
+  for (let i = 0; i < await loc.count(); i++) {
+    const b = await loc.nth(i).boundingBox();
+    if (b && b.x < 260) { await loc.nth(i).click(); await sleep(2000); return true; }
+  }
+  return false;
+};
+await navClick(/^(Plugins|插件)$/);
 await sleep(2000);
 log("plugins page", JSON.stringify(await app.evaluate(() => document.body.innerText.slice(0, 1500))));
 await app.screenshot({ path: file("plugins") });
 await clickText(/^(MCP servers|MCP 服务器|MCP)$/) || await clickText(/^haryai$/);
+await app.screenshot({ path: file("plugins-mcp") });
+await navClick(/^(Configuration|配置)$/);
+log("configuration page", JSON.stringify(await app.evaluate(() => document.body.innerText.slice(0, 1500))));
+await app.screenshot({ path: file("configuration") });
 await sleep(2000);
 log("mcp page", JSON.stringify(await buttons()));
 await app.screenshot({ path: file("mcp-servers") });
