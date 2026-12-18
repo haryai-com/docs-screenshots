@@ -90,6 +90,10 @@ for (let i = 0; i < 20; i++) {
   if (imgs.some((x) => x.w > 0)) break;
   await sleep(1500);
 }
+// Codex shows a linked image as a placeholder (no <img>, 2026-12-19). Open
+// "Worked for …" so the shot shows the two tool calls: the quote, then the image.
+await app.getByText(/^(Worked for|已工作|工作了)/).filter({ visible: true }).last().click().catch(() => {});
+await sleep(1500);
 await app.evaluate(() => document.querySelector("main [class*=overflow-y]")?.scrollTo?.(0, 1e6)).catch(() => {});
 await sleep(1000);
 await app.screenshot({ path: file("thread") });
@@ -109,7 +113,8 @@ await clickText(/^HaryAI$/);
 log("account menu", JSON.stringify(await buttons()));
 await clickText(/^(Settings|设置)$/);
 log("settings", JSON.stringify(await buttons()));
-await clickText(/^(MCP servers|MCP 服务器|MCP)$/);
+// No "MCP servers" in Settings' menu on 26.12 (2026-12-19): MCP servers sit under Connections.
+await clickText(/^(MCP servers|MCP 服务器)$/) || await clickText(/^(Connections|连接)$/);
 await sleep(2000);
 log("mcp page", JSON.stringify(await buttons()));
 await app.screenshot({ path: file("mcp-servers") });
