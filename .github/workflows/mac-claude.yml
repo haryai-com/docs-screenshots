@@ -12,6 +12,9 @@ on:
       flow:
         description: "route (DeepSeek and MiniMax through CC Switch's route), direct (the Claude card, no route) or stack (the route plus the Claude card in aggregation)"
         default: route
+      links:
+        description: "demo (the demo key, retail) or ccmax (a CC-MAX key: secret CCMAX_LINKS, a direct card on CC-MAX's models; use with flow direct)"
+        default: demo
 jobs:
   shots:
     runs-on: macos-latest
@@ -40,7 +43,7 @@ jobs:
           (open apps/*.app &)
       - name: Import and route
         timeout-minutes: 15
-        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}", MODEL: "${{ inputs.model }}", FLOW: "${{ inputs.flow }}" }
+        env: { CCSWITCH_LINKS: "${{ inputs.links == 'ccmax' && secrets.CCMAX_LINKS || secrets.CCSWITCH_LINKS }}", MODEL: "${{ inputs.model }}", FLOW: "${{ inputs.flow }}" }
         run: node scripts/mac/ccswitch.mjs ${{ matrix.lang }}
       - name: Claude Desktop
         run: |

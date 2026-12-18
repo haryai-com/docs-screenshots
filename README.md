@@ -42,7 +42,7 @@ how a buyer gets there.
 
 Secrets: `CCSWITCH_LINKS` (the account page's three import links for the demo
 key, made from haryai's `lib/ccswitch.ts`), `HARYAI_KEY` (the demo key, retail
-group), `TUNNEL_PASS` (the `explore` probe only). The key's original is
+group), `TUNNEL_PASS` (the `explore` probe only). `CCMAX_LINKS` (mac-claude `links: ccmax`: a Claude Desktop direct card on CC-MAX's models for `~/.config/haryai/cc-max-e2e.key`, made with haryai's `lib/ccswitch.ts`). The key's original is
 `~/.config/haryai/docs-screenshots.key`; pipe it in, never type it.
 
 ## How the apps are driven
