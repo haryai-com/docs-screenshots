@@ -5,7 +5,7 @@
 //
 //   MESSAGE_ON=1|0 node scripts/vscode.mjs <vscode folder> <en|zh>
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
 import { shot, view } from "./mark.mjs";
@@ -70,9 +70,29 @@ async function command(title) {
   await sleep(2500);
 }
 
+/** Why the panel hangs: the extension's own logs, the processes, and its
+ *  bundled Claude Code run by itself on the same settings. */
+function diagnose() {
+  const mask = (t) => t.replace(/sk-[A-Za-z0-9_-]+/g, "sk-…");
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
+  for (const f of walk(join(process.env.APPDATA, "Code/logs")).filter((f) => /claude|exthost\.log/i.test(f) && statSync(f).size)) {
+    console.log(`=== ${f}\n${mask(readFileSync(f, "utf8")).slice(-6000)}`);
+  }
+  const sh = (cmd, args, opts = {}) => {
+    try { return execFileSync(cmd, args, { timeout: 60000, stdio: ["ignore", "pipe", "pipe"], ...opts }).toString(); }
+    catch (e) { return `failed: ${e.code ?? e.status} ${e.stdout ?? ""} ${e.stderr ?? ""}`; }
+  };
+  console.log("=== processes\n" + mask(sh("powershell", ["-NoProfile", "-Command", "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'claude|bash|git' } | Select-Object ProcessId,ParentProcessId,Name,CommandLine | Format-List"])).slice(0, 5000));
+  const ext = join(process.env.USERPROFILE, ".vscode/extensions");
+  const bin = walk(join(ext, readdirSync(ext).find((d) => d.startsWith(EXT)))).find((f) => f.endsWith("claude.exe"));
+  console.log("=== bundled", bin, "\n" + mask(sh(bin, ["-p", "Reply with OK", "--debug"], { cwd: project })).slice(-6000));
+}
+
 try {
   // The Extensions view with the extension found, Anthropic's marked.
   await start();
+  // The language pack takes over from the second start.
+  if (zh) { await stop(); await start(); }
   await page.keyboard.press("Control+Shift+X");
   await sleep(2500);
   await page.keyboard.type("Claude Code", { delay: 40 });
@@ -108,14 +128,15 @@ try {
     await page.keyboard.type(MESSAGE, { delay: 20 });
     await page.keyboard.press("Enter");
     let last = "", same = 0;
-    for (let i = 0; i < 40 && same < 3; i++) {
-      await sleep(3000);
+    const busy = (t) => !t || /Starting Claude Code/.test(t);
+    for (let i = 0; i < 60 && same < 3; i++) {
+      await sleep(2000);
       const text = ((await frame.evaluate(() => document.body.innerText)).split(MESSAGE).pop() ?? "").trim();
-      same = text && text === last ? same + 1 : 0;
+      same = !busy(text) && text === last ? same + 1 : 0;
       last = text;
     }
     log("answer", JSON.stringify(last.slice(0, 500)));
-    await look("answer");
+    if (same < 3) { diagnose(); throw new Error("Claude Code never answered"); }
     await shot(page, file("answer"));
   }
 } catch (e) {
