@@ -30,7 +30,7 @@ jobs:
           for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v cc-switch.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
       - name: Import
         shell: bash
-        env: { CCSWITCH_LINKS: "${{ inputs.links == 'ccmax' && secrets.CCMAX_CLAUDE_LINKS || secrets.CCSWITCH_LINKS }}", FLOW: vscode }
+        env: { CCSWITCH_LINKS: "${{ inputs.links == 'ccmax' && secrets.CCMAX_CLAUDE_LINKS || secrets.CLAUDE_LINKS }}", FLOW: vscode }
         run: node scripts/ccswitch.mjs apps/ccswitch/cc-switch.exe ${{ matrix.lang }}
       - name: What CC Switch wrote
         if: always()
