@@ -1,6 +1,6 @@
 """comfyui-haryai's audio nodes in a real ComfyUI, against mock_seed_audio.py.
 
-Checks that ComfyUI loads the three nodes, that every example workflow's
+Checks that ComfyUI loads the nodes with the model list the mock serves, that every example workflow's
 HaryAI nodes carry as many widget values as the node has widgets, and runs one
 prompt per task (core LoadAudio / LoadVideo in, core PreviewAudio and
 GetVideoComponents taking the outputs), plus an error inside a 200 that must
@@ -56,6 +56,14 @@ def run(name, prompt, expect_error=False):
 info = get("/object_info")
 report["nodes"] = {n: n in info for n in ("HaryAI_Audio", "HaryAI_DubVideo", "HaryAI_SeparateAudio", "HaryAI_Video", "HaryAI_Image", "HaryAI_Chat")}
 failed = failed or not all(report["nodes"].values())
+
+# The list the mock serves has one model more than the pack's copy, and one
+# called in a way the pack doesn't know, which it must leave out.
+video = info["HaryAI_Video"]["input"]["required"]
+report["live model list"] = {"ok": "Seedance Next" in video["model"][0] and "Unknown API" not in video["model"][0]
+                             and "Seedance Next" in info["HaryAI_Video"]["description"] and video["duration"][1]["max"] == 99,
+                             "models": video["model"][0], "max": video["duration"][1]["max"]}
+failed = failed or not report["live model list"]["ok"]
 
 # Widget values per node in the example workflows: one per widget input, and
 # one more after every seed (control_after_generate).
