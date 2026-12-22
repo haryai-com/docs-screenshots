@@ -45,12 +45,26 @@ async function start() {
   if (!page) throw new Error("VS Code's window never showed");
   await page.locator(".monaco-workbench").waitFor({ timeout: 60000 });
   page.setDefaultTimeout(20000);
-  // VS Code asks once per folder whether its authors are trusted: yes.
-  const yes = page.locator(".monaco-dialog-box .monaco-button").filter({ hasText: /Yes, I trust|是，我信任/ }).first();
-  await yes.waitFor({ timeout: 8000 }).then(async () => { await yes.click(); log("folder trusted"); }).catch(() => log("no trust question"));
   await sleep(3000);
   await view(page);
   log("VS Code is up");
+}
+/** A folder opens in Restricted Mode (a banner, no question, VS Code of
+ *  2026-12), where the extension doesn't load: Manage, then Trust. */
+async function trust() {
+  const manage = page.locator(".part.banner a, .part.banner [role=button]").filter({ hasText: /^(Manage|管理)$/ }).first();
+  await manage.waitFor();
+  await shot(page, file("restricted"), [manage], { crop: { x: 0, y: 0, width: 900, height: 260 } });
+  await manage.click();
+  const yes = page.locator(".workspace-trust-editor .monaco-button").filter({ hasText: /^(Trust|信任)$/ }).first();
+  await yes.waitFor();
+  await sleep(1000);
+  await shot(page, file("trust"), [yes]);
+  await yes.click();
+  await sleep(5000);
+  await page.keyboard.press("Control+F4");
+  await sleep(1000);
+  log("folder trusted");
 }
 async function stop() {
   await browser.close().catch(() => {});
@@ -111,6 +125,7 @@ try {
   // Installed from the command line (the same extension the button installs).
   log(execFileSync("cmd", ["/c", resolve(dir, "bin/code.cmd"), "--install-extension", EXT]).toString().trim());
   await start();
+  await trust();
   await look("installed");
   await command("Claude Code: Open in New Tab");
   await sleep(8000);
