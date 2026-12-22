@@ -155,14 +155,24 @@ try {
   await shot(page, file("panel"), [input]);
 
   if (process.env.MESSAGE_ON !== "0") {
-    await input.click();
-    await page.keyboard.type(MESSAGE, { delay: 20 });
+    // The panel can redraw while it starts and drop what was typed: type
+    // again until the box holds the message, then send.
+    for (let i = 0; i < 5; i++) {
+      await input.click();
+      await page.keyboard.type(MESSAGE, { delay: 20 });
+      await sleep(800);
+      if ((await input.evaluate((el) => el.value ?? el.innerText)).includes(MESSAGE)) break;
+      await page.keyboard.press("Control+A");
+      await page.keyboard.press("Delete");
+      await sleep(1500);
+    }
     await page.keyboard.press("Enter");
     let last = "", same = 0;
     const busy = (t) => !t || /Starting Claude Code/.test(t);
     for (let i = 0; i < 40 && same < 3; i++) {
       await sleep(2000);
-      const text = ((await frame.evaluate(() => document.body.innerText)).split(MESSAGE).pop() ?? "").trim();
+      const body = await frame.evaluate(() => document.body.innerText);
+      const text = body.includes(MESSAGE) ? body.split(MESSAGE).pop().trim() : "";
       same = !busy(text) && text === last ? same + 1 : 0;
       last = text;
     }

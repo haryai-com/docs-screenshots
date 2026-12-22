@@ -24,6 +24,7 @@ const DIRS = {
   newapi: "newapi",
   dsh: "dsh",
   n8n: "n8n",
+  vscode: "vscode",
 };
 
 const args = process.argv.slice(2);

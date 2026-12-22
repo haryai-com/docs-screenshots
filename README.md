@@ -27,6 +27,7 @@ when an app changes, rerun its workflow and fetch the result.
 | `claude` | `scripts/win/claude.mjs` | `claude/<en\|zh>/` | /docs/setup, Claude Desktop check | ~$0.006 |
 | `mac-claude` | `scripts/mac/claude.mjs` | `claude-mac/<en\|zh>/` | same, macOS | ~$0.006 |
 | `claude` / `mac-claude` `-f flow=stack` / `direct` | `scripts/mac/ccswitch.mjs` + `claude.mjs` | `ccswitch{,-mac}/<en\|zh>/claude-desktop-*`, `claude{,-mac}/<en\|zh>/claude-{stack,direct}-menu` (copied by hand, the macOS menus cropped to the window: fetch.mjs takes only `claude`/`claude-mac` from these workflows) | /docs/claude-desktop, its two ways for Claude's models | ~$0.2 (Claude Desktop's first message writes a big cache) |
+| `vscode` | `scripts/ccswitch.mjs` (`FLOW=vscode`) + `scripts/vscode.mjs` (Windows; VS Code and Anthropic's extension from Microsoft) | `vscode/<en\|zh>/` | /docs/claude-code, In VS Code | ~$0.006 (`-f message=0`: free); `-f links=ccmax` runs on a CC-MAX key (secret `CCMAX_CLAUDE_LINKS`), a check only, never for the site |
 | `beeftv` | `scripts/beeftv.mjs` (Windows) | `beeftv/` | /zh/docs/beeftv | free |
 | `beeftv-happywan` | `scripts/beeftv-happywan.mjs` + `happywan-mock.mjs` (Windows; beeftv-plugin-haryai from the tarball in `fixtures/happywan`, api.haryai.com pinned to a mock on the runner with a trusted self-signed certificate) | — (artifact: the HappyWan requests BeefTV sent, BeefTV's task records) | checks a plugin version before it is published (`-f plugin=<tarball>`) | free (no key, nothing reaches HaryAI) |
 | `comfyui` | `scripts/comfyui.mjs` (Linux, Chrome; the pack in `scripts/comfyui-pack.json`) | `comfyui/<en\|zh>/` | /docs/comfyui | free |
@@ -92,6 +93,13 @@ group), `TUNNEL_PASS` (the `explore` probe only). `CCMAX_LINKS` (mac-claude `lin
   locally the Manager installs flagged Registry versions too.
 - Windows OCR splits short words off a line ("Hi!") and puts spaces between
   Chinese characters; `screen.mjs` joins them back.
+
+- VS Code opens a new folder in Restricted Mode with only a banner, and Claude
+  Code's extension doesn't load until Manage > Trust. The extension then asks
+  for its own trust (Don't trust is the default button); unanswered, the panel
+  sits on "Starting Claude Code…" for good. On Windows that question is a
+  system dialog DevTools can't see: `window.dialogStyle: custom` draws it in
+  the window. The Chinese pack applies from VS Code's second start.
 
 ## Probes
 
