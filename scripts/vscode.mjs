@@ -29,7 +29,9 @@ mkdirSync(project, { recursive: true });
 const user = join(process.env.APPDATA, "Code/User");
 mkdirSync(user, { recursive: true });
 writeFileSync(join(user, "settings.json"), JSON.stringify({
-  "workbench.startupEditor": "none", "update.mode": "none",
+  "workbench.startupEditor": "none",
+  // Questions drawn in the window, not as Windows dialogs DevTools can't see.
+  "window.dialogStyle": "custom", "update.mode": "none",
   "telemetry.telemetryLevel": "off", "extensions.ignoreRecommendations": true, "chat.disableAIFeatures": true,
 }));
 
@@ -128,7 +130,16 @@ try {
   await trust();
   await look("installed");
   await command("Claude Code: Open in New Tab");
-  await sleep(8000);
+  await sleep(5000);
+  // Claude Code asks for its own yes to the folder, once.
+  const ask = page.locator(".monaco-dialog-box").last();
+  if (await ask.waitFor({ timeout: 10000 }).then(() => true, () => false)) {
+    log("dialog", JSON.stringify(await ask.innerText()));
+    const yes = ask.locator(".monaco-button").filter({ hasText: /trust|信任|yes|是/i }).filter({ hasNotText: /don.t|not|不/i }).first();
+    await shot(page, file("claude-trust"), [yes], { crop: ask });
+    await yes.click();
+    await sleep(4000);
+  } else log("no dialog from Claude Code");
   await look("panel");
 
   // The panel is a webview: its message box is in one of the page's frames.
