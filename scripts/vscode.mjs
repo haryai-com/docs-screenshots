@@ -21,13 +21,15 @@ const file = (name) => `${OUT}/${String(++n).padStart(2, "0")}-${name}.png`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
-// An empty project, trusted, without the start page and update notes.
-const project = resolve("my-project");
+// An empty project outside this repo, without the start page and update
+// notes. Workspace trust stays on, as a buyer has it: with it switched off in
+// the settings the extension (2.1.355) never left "Starting Claude Code".
+const project = join(process.env.USERPROFILE, "my-project");
 mkdirSync(project, { recursive: true });
 const user = join(process.env.APPDATA, "Code/User");
 mkdirSync(user, { recursive: true });
 writeFileSync(join(user, "settings.json"), JSON.stringify({
-  "security.workspace.trust.enabled": false, "workbench.startupEditor": "none", "update.mode": "none",
+  "workbench.startupEditor": "none", "update.mode": "none",
   "telemetry.telemetryLevel": "off", "extensions.ignoreRecommendations": true, "chat.disableAIFeatures": true,
 }));
 
@@ -43,7 +45,10 @@ async function start() {
   if (!page) throw new Error("VS Code's window never showed");
   await page.locator(".monaco-workbench").waitFor({ timeout: 60000 });
   page.setDefaultTimeout(20000);
-  await sleep(6000);
+  // VS Code asks once per folder whether its authors are trusted: yes.
+  const yes = page.locator(".monaco-dialog-box .monaco-button").filter({ hasText: /Yes, I trust|是，我信任/ }).first();
+  await yes.waitFor({ timeout: 8000 }).then(async () => { await yes.click(); log("folder trusted"); }).catch(() => log("no trust question"));
+  await sleep(3000);
   await view(page);
   log("VS Code is up");
 }
@@ -76,7 +81,7 @@ function diagnose() {
   const mask = (t) => t.replace(/sk-[A-Za-z0-9_-]+/g, "sk-…");
   const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
   for (const f of walk(join(process.env.APPDATA, "Code/logs")).filter((f) => /claude|exthost\.log/i.test(f) && statSync(f).size)) {
-    console.log(`=== ${f}\n${mask(readFileSync(f, "utf8")).slice(-6000)}`);
+    console.log(`=== ${f}\n${mask(readFileSync(f, "utf8")).slice(0, /Claude VSCode/.test(f) ? 40000 : 0)}`);
   }
   const sh = (cmd, args, opts = {}) => {
     try { return execFileSync(cmd, args, { timeout: 60000, stdio: ["ignore", "pipe", "pipe"], ...opts }).toString(); }
@@ -129,7 +134,7 @@ try {
     await page.keyboard.press("Enter");
     let last = "", same = 0;
     const busy = (t) => !t || /Starting Claude Code/.test(t);
-    for (let i = 0; i < 60 && same < 3; i++) {
+    for (let i = 0; i < 40 && same < 3; i++) {
       await sleep(2000);
       const text = ((await frame.evaluate(() => document.body.innerText)).split(MESSAGE).pop() ?? "").trim();
       same = !busy(text) && text === last ? same + 1 : 0;
