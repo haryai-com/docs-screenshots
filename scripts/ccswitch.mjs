@@ -138,6 +138,10 @@ if (FLOW === "vscode") {
   try {
     await page.getByRole("button", { name: /^(Settings|设置)$/ }).first().click();
     await wait(1500);
+    // It is on Settings' "App config" page (CC Switch 4.0.60).
+    const tab = page.getByText(/^(App config|应用配置)$/).filter({ visible: true }).first();
+    await tab.click();
+    await wait(1500);
     const label = page.getByText(/^(Apply to Claude Code (extension|plugin)|应用到 Claude Code 插件)$/i).first();
     await label.scrollIntoViewIfNeeded();
     await wait(800);
@@ -146,7 +150,7 @@ if (FLOW === "vscode") {
     const toggle = row.getByRole("switch").first();
     if ((await toggle.getAttribute("aria-checked")) !== "true") await toggle.click();
     await wait(1200);
-    await shot(page, file("claude-code-extension"), [toggle]);
+    await shot(page, file("claude-code-extension"), [tab, toggle]);
     await page.getByRole("button").filter({ hasText: /返回|Back/ }).first().click();
     await wait(1500);
   } catch (e) {

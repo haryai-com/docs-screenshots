@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       message: { description: "1: send one short message; 0: stop before it (free)", default: "1" }
+      links: { type: choice, options: [demo, ccmax], default: demo, description: "demo (the demo key, retail) or ccmax (a CC-MAX key: secret CCMAX_CLAUDE_LINKS)" }
 jobs:
   shots:
     runs-on: windows-latest
@@ -29,7 +30,7 @@ jobs:
           for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v cc-switch.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
       - name: Import
         shell: bash
-        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}", FLOW: vscode }
+        env: { CCSWITCH_LINKS: "${{ inputs.links == 'ccmax' && secrets.CCMAX_CLAUDE_LINKS || secrets.CCSWITCH_LINKS }}", FLOW: vscode }
         run: node scripts/ccswitch.mjs apps/ccswitch/cc-switch.exe ${{ matrix.lang }}
       - name: What CC Switch wrote
         if: always()
