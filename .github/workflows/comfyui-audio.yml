@@ -27,12 +27,15 @@ jobs:
           git clone -q --depth 1 https://github.com/comfyanonymous/ComfyUI apps/ComfyUI
           git clone -q https://github.com/haryai-com/comfyui-haryai apps/ComfyUI/custom_nodes/comfyui-haryai
           git -C apps/ComfyUI/custom_nodes/comfyui-haryai checkout -q "${{ inputs.ref }}"
+          # The node's API address is a constant: point this copy at the mock.
+          sed -i 's|^API = .*|API = "http://127.0.0.1:8899"|' apps/ComfyUI/custom_nodes/comfyui-haryai/nodes.py
+          grep -qx 'API = "http://127.0.0.1:8899"' apps/ComfyUI/custom_nodes/comfyui-haryai/nodes.py
           cd apps/ComfyUI
           pip install -q torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt
           cp ../../mock/out.wav input/voice.wav
           cp ../../mock/out.mp4 input/clip.mp4
-          HARYAI_API_BASE=http://127.0.0.1:8899 nohup python main.py --cpu --listen 127.0.0.1 --port 8188 > ../comfyui.log 2>&1 &
+          nohup python main.py --cpu --listen 127.0.0.1 --port 8188 > ../comfyui.log 2>&1 &
           for i in $(seq 1 120); do curl -sf http://127.0.0.1:8188/ >/dev/null && break; sleep 2; done
           curl -sf http://127.0.0.1:8188/ >/dev/null
       - name: Test
