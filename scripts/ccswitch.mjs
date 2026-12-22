@@ -9,7 +9,8 @@
 // makes, for the demo key (a repo secret). FLOW: route (the default: Codex,
 // Claude Code, then Claude Desktop through CC Switch's route), direct (Claude
 // Desktop on the Claude card only, switched on import, no route) or stack (the
-// route, then the Claude card added in CC Switch's aggregation). A ccswitch:// link
+// route, then the Claude card added in CC Switch's aggregation) or vscode (the
+// switch for Claude Code's VS Code extension, then Claude Code). A ccswitch:// link
 // reaches the running app as a second start with the link as its argument,
 // which is what Windows does when the browser opens one.
 import { spawn } from "node:child_process";
@@ -129,6 +130,35 @@ async function appPage(app, name) {
     console.log("debug", name, JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("[role=dialog] button, [role=alertdialog] button")].map((b) => b.innerText))), await page.evaluate(() => document.querySelector("[role=dialog],[role=alertdialog]")?.innerText?.slice(0, 600)));
     throw e;
   }
+}
+
+if (FLOW === "vscode") {
+  // Settings, "Apply to Claude Code extension" (off by default: without it the
+  // VS Code extension asks for an Anthropic sign-in), then Claude Code's card.
+  try {
+    await page.getByRole("button", { name: /^(Settings|设置)$/ }).first().click();
+    await wait(1500);
+    const label = page.getByText(/^(Apply to Claude Code (extension|plugin)|应用到 Claude Code 插件)$/i).first();
+    await label.scrollIntoViewIfNeeded();
+    await wait(800);
+    // The switch on the label's row: the nearest one below or beside it.
+    const row = page.locator("div").filter({ has: label }).filter({ has: page.getByRole("switch") }).last();
+    const toggle = row.getByRole("switch").first();
+    if ((await toggle.getAttribute("aria-checked")) !== "true") await toggle.click();
+    await wait(1200);
+    await shot(page, file("claude-code-extension"), [toggle]);
+    await page.getByRole("button").filter({ hasText: /返回|Back/ }).first().click();
+    await wait(1500);
+  } catch (e) {
+    await page.screenshot({ path: `${OUT}/debug-extension.png` });
+    console.log("settings:", await page.evaluate(() => document.body.innerText.slice(0, 3000)));
+    throw e;
+  }
+  await importLink(links.claude, "claude-code-import");
+  await appPage("Claude Code", "claude-code-in-use");
+  await browser.close().catch(() => {});
+  console.log(`${n} screenshots in ${OUT}`);
+  process.exit(0);
 }
 
 if (FLOW === "direct") {

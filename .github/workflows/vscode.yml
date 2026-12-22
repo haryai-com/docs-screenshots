@@ -1,0 +1,51 @@
+name: vscode
+# Claude Code's VS Code extension on Windows answering on HaryAI
+# (scripts/vscode.mjs), after CC Switch imports HaryAI (scripts/ccswitch.mjs).
+# VS Code and Anthropic's extension fresh from Microsoft. One real request on
+# the demo key per language; none with -f message=0 (free).
+# Artifacts: out/ccswitch/<lang>/, out/vscode/<lang>/.
+on:
+  workflow_dispatch:
+    inputs:
+      message: { description: "1: send one short message; 0: stop before it (free)", default: "1" }
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { lang: [en, zh] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i playwright-core@1
+      - name: CC Switch
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}", MSYS_NO_PATHCONV: "1" }
+        run: |
+          gh release download -R farion1231/cc-switch -p '*-Windows-Portable.zip' -D dl
+          mkdir -p apps/ccswitch && 7z x -y -oapps/ccswitch dl/CC-Switch-*.zip >/dev/null
+          for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v cc-switch.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
+      - name: Import
+        shell: bash
+        env: { CCSWITCH_LINKS: "${{ secrets.CCSWITCH_LINKS }}", FLOW: vscode }
+        run: node scripts/ccswitch.mjs apps/ccswitch/cc-switch.exe ${{ matrix.lang }}
+      - name: What CC Switch wrote
+        if: always()
+        shell: bash
+        run: for f in settings.json config.json; do echo "== $f"; sed -E 's/sk-[A-Za-z0-9_-]+/sk-…/g' "$USERPROFILE/.claude/$f" || true; done
+      - name: VS Code
+        shell: bash
+        run: |
+          curl -fsSL -o vscode.zip "https://update.code.visualstudio.com/latest/win32-x64-archive/stable"
+          mkdir -p apps/vscode && 7z x -y -oapps/vscode vscode.zip >/dev/null
+          if [ "${{ matrix.lang }}" = zh ]; then apps/vscode/bin/code --install-extension MS-CEINTL.vscode-language-pack-zh-hans; fi
+      - name: Shots
+        timeout-minutes: 12
+        shell: bash
+        env: { MESSAGE_ON: "${{ inputs.message }}" }
+        run: node scripts/vscode.mjs apps/vscode ${{ matrix.lang }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "vscode-${{ matrix.lang }}", path: out }
