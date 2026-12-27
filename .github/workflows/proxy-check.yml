@@ -7,7 +7,7 @@ name: proxy-check
 on:
   workflow_dispatch:
     inputs:
-      jobs: { type: choice, options: [all, cli, cli-mac, apps, vscode, claude, vscode-claude], default: all, description: "cli: Claude Code and Codex CLIs (Windows, macOS); apps: VS Code, the ChatGPT app's Codex, Claude Desktop (Windows)" }
+      jobs: { type: choice, options: [all, cli, cli-mac, apps, vscode, claude, vscode-claude, claude-sys], default: all, description: "cli: Claude Code and Codex CLIs (Windows, macOS); apps: VS Code, the ChatGPT app's Codex, Claude Desktop (Windows)" }
 env:
   HARYAI_FORMAT_KEY: "${{ secrets.HARYAI_FORMAT_KEY }}"
 jobs:
@@ -46,8 +46,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: "${{ fromJSON(inputs.jobs == 'vscode' && '[\"vscode\"]' || inputs.jobs == 'claude' && '[\"claude\"]' || inputs.jobs == 'vscode-claude' && '[\"vscode\",\"claude\"]' || '[\"vscode\",\"codex\",\"claude\"]') }}"
-        mode: [sys, env, tun]
+        app: "${{ fromJSON(inputs.jobs == 'vscode' && '[\"vscode\"]' || inputs.jobs == 'claude' && '[\"claude\"]' || inputs.jobs == 'claude-sys' && '[\"claude-restart\",\"claude-direct\"]' || inputs.jobs == 'vscode-claude' && '[\"vscode\",\"claude\"]' || '[\"vscode\",\"codex\",\"claude\"]') }}"
+        # claude: through CC Switch's route, CC Switch running since before Clash;
+        # claude-restart: CC Switch started again after Clash; claude-direct:
+        # the Claude card, Claude Desktop calls HaryAI itself.
+        mode: "${{ fromJSON(inputs.jobs == 'claude-sys' && '[\"sys\"]' || '[\"sys\",\"env\",\"tun\"]') }}"
         # Claude Desktop reads neither file env writes.
         exclude: [{ app: claude, mode: env }]
     defaults: { run: { shell: bash } }
@@ -66,13 +69,13 @@ jobs:
           for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v cc-switch.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
           wait
       - name: Screen
-        if: matrix.app == 'claude'
+        if: startsWith(matrix.app, 'claude')
         shell: pwsh
         run: try { Set-DisplayResolution -Width 1600 -Height 1200 -Force -ErrorAction Stop } catch { "$_" }
       - name: Import, on the key without balance
         env:
           LINKS: "${{ matrix.app == 'vscode' && secrets.CLAUDE_LINKS || secrets.CCSWITCH_LINKS }}"
-          FLOW: "${{ matrix.app == 'vscode' && 'vscode' || 'route' }}"
+          FLOW: "${{ matrix.app == 'vscode' && 'vscode' || matrix.app == 'claude-direct' && 'direct' || 'route' }}"
         run: |
           # The links' key swapped for the one without balance; stop if any other key is left.
           export CCSWITCH_LINKS=$(node -e '
@@ -95,15 +98,22 @@ jobs:
           try { Add-AppxPackage -Path .\ChatGPT.msix -ErrorAction Stop }
           catch { "Add-AppxPackage: $_"; Add-AppxProvisionedPackage -Online -PackagePath .\ChatGPT.msix -LicensePath .\ChatGPT-License.xml -Regions all }
       - name: Claude Desktop
-        if: matrix.app == 'claude'
+        if: startsWith(matrix.app, 'claude')
         shell: pwsh
         run: |
           curl.exe -sSL -A 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' -o Claude.msix 'https://claude.ai/api/desktop/win32/x64/msix/latest/redirect'
           Add-AppxPackage -Path .\Claude.msix
       - name: Clash on
         run: node scripts/proxy-check.mjs up ${{ matrix.mode }} verge-mihomo.exe
+      - name: CC Switch again
+        if: matrix.app == 'claude-restart'
+        shell: pwsh
+        run: |
+          taskkill /F /T /IM cc-switch.exe; Start-Sleep 3
+          Start-Process (Resolve-Path apps/ccswitch/cc-switch.exe); Start-Sleep 12
+          Get-NetTCPConnection -State Listen | Where-Object { (Get-Process -Id $_.OwningProcess).Name -match 'cc-switch' } | Select-Object LocalPort
       - name: Open Claude Desktop
-        if: matrix.app == 'claude'
+        if: startsWith(matrix.app, 'claude')
         shell: pwsh
         run: |
           $app = Get-StartApps | Where-Object { $_.Name -match '^Claude' } | Select-Object -First 1
@@ -117,7 +127,8 @@ jobs:
           case ${{ matrix.app }} in
             vscode) node scripts/vscode.mjs apps/vscode en ;;
             codex) node scripts/codex.mjs en ;;
-            claude) node scripts/win/claude.mjs en ;;
+            claude-direct) FLOW=direct node scripts/win/claude.mjs en ;;
+            claude*) node scripts/win/claude.mjs en ;;
           esac
       - name: What Clash saw
         if: always()
