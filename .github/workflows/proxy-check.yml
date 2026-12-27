@@ -7,12 +7,13 @@ name: proxy-check
 on:
   workflow_dispatch:
     inputs:
-      jobs: { type: choice, options: [all, cli, cli-mac, apps, vscode, claude, vscode-claude, claude-sys], default: all, description: "cli: Claude Code and Codex CLIs (Windows, macOS); apps: VS Code, the ChatGPT app's Codex, Claude Desktop (Windows)" }
+      jobs: { type: choice, options: [all, cli, cli-mac, apps, vscode, claude, vscode-claude, claude-sys, tools], default: all, description: "cli: Claude Code and Codex CLIs (Windows, macOS); apps: VS Code, the ChatGPT app's Codex, Claude Desktop (Windows)" }
+      plugin_ref: { default: main, description: "tools: the branch of haryai-com/plugins to test" }
 env:
   HARYAI_FORMAT_KEY: "${{ secrets.HARYAI_FORMAT_KEY }}"
 jobs:
   cli:
-    if: inputs.jobs == 'all' || startsWith(inputs.jobs, 'cli')
+    if: inputs.jobs == 'all' || inputs.jobs == 'tools' || startsWith(inputs.jobs, 'cli')
     runs-on: "${{ matrix.os }}"
     timeout-minutes: 25
     strategy:
@@ -25,13 +26,21 @@ jobs:
         with: { node-version: 22 }
       - name: Clash's core and the two CLIs
         env: { GH_TOKEN: "${{ github.token }}", MSYS_NO_PATHCONV: "1" }
-        run: bash scripts/proxy-check-core.sh & npm i -g @anthropic-ai/claude-code @openai/codex >/dev/null; wait; claude --version; codex --version; ls -la verge-mihomo*
+        run: |
+          bash scripts/proxy-check-core.sh &
+          if [ "${{ inputs.jobs }}" = tools ]; then
+            git clone -q --depth 1 -b "${{ inputs.plugin_ref }}" https://github.com/haryai-com/plugins
+            python3 -m pip install -q --break-system-packages requests httpx aiohttp || python -m pip install -q requests httpx aiohttp
+          else
+            npm i -g @anthropic-ai/claude-code @openai/codex >/dev/null; claude --version; codex --version
+          fi
+          wait; ls -la verge-mihomo*
       - name: Each way in turn
         run: |
           core=$(ls verge-mihomo* | head -1)
           for mode in none sys env tun; do
             echo "::group::$mode"
-            node scripts/proxy-check.mjs up $mode "$core" && node scripts/proxy-check.mjs cli && node scripts/proxy-check.mjs report cli || echo "FAILED $mode" | tee -a out/proxy/results.txt
+            node scripts/proxy-check.mjs up $mode "$core" && if [ "${{ inputs.jobs }}" = tools ]; then node scripts/proxy-check.mjs tools; else node scripts/proxy-check.mjs cli && node scripts/proxy-check.mjs report cli; fi || echo "FAILED $mode" | tee -a out/proxy/results.txt
             node scripts/proxy-check.mjs down
             echo "::endgroup::"
           done
@@ -40,7 +49,7 @@ jobs:
         if: always()
         with: { name: "proxy-cli-${{ matrix.os }}", path: out }
   apps:
-    if: "!startsWith(inputs.jobs, 'cli')"
+    if: "inputs.jobs != 'tools' && !startsWith(inputs.jobs, 'cli')"
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:

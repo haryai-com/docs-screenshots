@@ -5,6 +5,7 @@
 //
 //   node scripts/proxy-check.mjs up <none|sys|env|tun> <core>   start the core
 //   node scripts/proxy-check.mjs cli                            Claude Code and Codex CLIs, one message each
+//   node scripts/proxy-check.mjs tools                          the HaryAI plugin's script, curl and Python, one request each
 //   node scripts/proxy-check.mjs report <name>                  what the core saw
 //   node scripts/proxy-check.mjs down
 //
@@ -155,9 +156,43 @@ function cli() {
   }
 }
 
+/** What an agent on its own account runs to reach HaryAI: our plugin's Node
+ *  script (./plugins), curl, Python's usual libraries. HTTPS_PROXY comes from
+ *  Claude Code's settings, which hands its env to the commands it runs. */
+async function tools() {
+  const key = process.env.HARYAI_FORMAT_KEY;
+  if (!key) throw new Error("HARYAI_FORMAT_KEY missing");
+  const mode = readFileSync(STATE, "utf8");
+  const env = { ...process.env, HARYAI_KEY: key, PYTHONIOENCODING: "utf-8", ...(mode === "env" ? { HTTPS_PROXY: PROXY } : {}) };
+  const url = `https://${HOST}/v1/chat/completions`;
+  const body = JSON.stringify({ model: "deepseek-flash", messages: [{ role: "user", content: "hi" }] });
+  writeFileSync(join(DIR, "body.json"), body);
+  const py = (code) => { const f = join(DIR, "t.py"); writeFileSync(f, `import os, json\nurl = ${JSON.stringify(url)}\nh = {"Authorization": "Bearer " + os.environ["HARYAI_KEY"], "Content-Type": "application/json", "User-Agent": "proxy-check"}\nbody = ${JSON.stringify(body)}\n${code}\n`); return [WIN ? "python" : "python3", [f]]; };
+  const image = JSON.parse(run("curl", ["-sS", "-m", "30", "https://haryai.com/models.json"])).models.find((m) => m.kind === "image").id;
+  const cases = {
+    plugin: () => ["node", ["plugins/skills/haryai-media/scripts/haryai.mjs", "image", "--model", image, "--prompt", "a red cup", "--out", join(DIR, "x.png")]],
+    curl: () => ["curl", ["-sS", "-m", "30", url, "-H", `Authorization: Bearer ${key}`, "-H", "Content-Type: application/json", "-d", `@${join(DIR, "body.json")}`]],
+    "python urllib": () => py("import urllib.request, urllib.error\ntry: print(urllib.request.urlopen(urllib.request.Request(url, body.encode(), h)).read())\nexcept urllib.error.HTTPError as e: print(e.code, e.read())"),
+    "python requests": () => py("import requests\nprint(requests.post(url, data=body, headers=h).text)"),
+    "python httpx": () => py("import httpx\nprint(httpx.post(url, content=body, headers=h, timeout=30).text)"),
+    "python aiohttp": () => py("import aiohttp, asyncio\nasync def m():\n  async with aiohttp.ClientSession() as s:\n    async with s.post(url, data=body, headers=h) as r: print(await r.text())\nasyncio.run(m())"),
+  };
+  for (const [name, make] of Object.entries(cases)) {
+    const before = seen().length;
+    const [c, args] = make();
+    const r = spawnSync(c, args, { env, timeout: 60000, stdio: ["ignore", "pipe", "pipe"] });
+    await sleep(800);
+    const said = mask(`${r.stdout}\n${r.stderr}`).trim();
+    const line = `RESULT ${process.platform} ${name} ${mode}: ${seen().length > before ? "through Clash" : "direct"}${/balance|402/i.test(said) ? "" : ` (no answer from HaryAI: ${said.slice(-300)})`}`;
+    console.log(line);
+    appendFileSync(join(OUT, "results.txt"), line + "\n");
+  }
+}
+
 if (cmd === "up") await up(a1, a2);
+else if (cmd === "tools") await tools();
 else if (cmd === "cli") cli();
 else if (cmd === "report") report(a1);
 else if (cmd === "down") await down();
-else throw new Error("up | cli | report | down");
+else throw new Error("up | cli | tools | report | down");
 process.exit(0);
