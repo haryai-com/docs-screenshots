@@ -7,7 +7,7 @@ name: proxy-check
 on:
   workflow_dispatch:
     inputs:
-      jobs: { type: choice, options: [all, cli, cli-mac, apps, vscode, claude, vscode-claude, claude-sys, tools], default: all, description: "cli: Claude Code and Codex CLIs (Windows, macOS); apps: VS Code, the ChatGPT app's Codex, Claude Desktop (Windows)" }
+      jobs: { type: choice, options: [all, cli, cli-mac, apps, vscode, claude, vscode-claude, claude-sys, tools, beeftv], default: all, description: "cli: Claude Code and Codex CLIs (Windows, macOS); apps: VS Code, the ChatGPT app's Codex, Claude Desktop (Windows)" }
       plugin_ref: { default: main, description: "tools: the branch of haryai-com/plugins to test" }
 env:
   HARYAI_FORMAT_KEY: "${{ secrets.HARYAI_FORMAT_KEY }}"
@@ -55,13 +55,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: "${{ fromJSON(inputs.jobs == 'vscode' && '[\"vscode\"]' || inputs.jobs == 'claude' && '[\"claude\"]' || inputs.jobs == 'claude-sys' && '[\"claude-restart\",\"claude-direct\"]' || inputs.jobs == 'vscode-claude' && '[\"vscode\",\"claude\"]' || '[\"vscode\",\"codex\",\"claude\"]') }}"
+        app: "${{ fromJSON(inputs.jobs == 'beeftv' && '[\"beeftv\"]' || inputs.jobs == 'vscode' && '[\"vscode\"]' || inputs.jobs == 'claude' && '[\"claude\"]' || inputs.jobs == 'claude-sys' && '[\"claude-restart\",\"claude-direct\"]' || inputs.jobs == 'vscode-claude' && '[\"vscode\",\"claude\"]' || '[\"vscode\",\"codex\",\"claude\"]') }}"
         # claude: through CC Switch's route, CC Switch running since before Clash;
         # claude-restart: CC Switch started again after Clash; claude-direct:
         # the Claude card, Claude Desktop calls HaryAI itself.
         mode: "${{ fromJSON(inputs.jobs == 'claude-sys' && '[\"sys\"]' || '[\"sys\",\"env\",\"tun\"]') }}"
         # Claude Desktop reads neither file env writes.
-        exclude: [{ app: claude, mode: env }]
+        exclude: [{ app: claude, mode: env }, { app: beeftv, mode: env }]
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
@@ -82,6 +82,7 @@ jobs:
         shell: pwsh
         run: try { Set-DisplayResolution -Width 1600 -Height 1200 -Force -ErrorAction Stop } catch { "$_" }
       - name: Import, on the key without balance
+        if: matrix.app != 'beeftv'
         env:
           LINKS: "${{ matrix.app == 'vscode' && secrets.CLAUDE_LINKS || secrets.CCSWITCH_LINKS }}"
           FLOW: "${{ matrix.app == 'vscode' && 'vscode' || matrix.app == 'claude-direct' && 'direct' || 'route' }}"
@@ -94,6 +95,14 @@ jobs:
             if (!free || other.length) { console.error("another key is left in the links"); process.exit(1); }
             process.stdout.write(JSON.stringify(l));')
           node scripts/ccswitch.mjs apps/ccswitch/cc-switch.exe en
+      - name: BeefTV
+        if: matrix.app == 'beeftv'
+        env: { GH_TOKEN: "${{ github.token }}", MSYS_NO_PATHCONV: "1" }
+        run: |
+          gh release download -R glanderness/BeefTV -p '*-windows-amd64.zip' -D dl-beef
+          mkdir -p apps/beeftv && 7z x -y -oapps/beeftv dl-beef/BeefTV-*.zip >/dev/null
+          for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v BeefTV.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
+          powershell -NoProfile -Command "(New-Object -ComObject Shell.Application).MinimizeAll()"
       - name: VS Code
         if: matrix.app == 'vscode'
         run: curl -fsSL -o vscode.zip "https://update.code.visualstudio.com/latest/win32-x64-archive/stable" && mkdir -p apps/vscode && 7z x -y -oapps/vscode vscode.zip >/dev/null
@@ -136,6 +145,7 @@ jobs:
           case ${{ matrix.app }} in
             vscode) node scripts/vscode.mjs apps/vscode en ;;
             codex) node scripts/codex.mjs en ;;
+            beeftv) HARYAI_KEY="$HARYAI_FORMAT_KEY" CHAT_CHECK=send1:deepseek-flash node scripts/beeftv.mjs apps/beeftv/BeefTV.exe ;;
             claude-direct) FLOW=direct node scripts/win/claude.mjs en ;;
             claude*) node scripts/win/claude.mjs en ;;
           esac
