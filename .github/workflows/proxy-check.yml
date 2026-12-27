@@ -7,7 +7,7 @@ name: proxy-check
 on:
   workflow_dispatch:
     inputs:
-      jobs: { type: choice, options: [all, cli, apps], default: all, description: "cli: Claude Code and Codex CLIs (Windows, macOS); apps: VS Code, the ChatGPT app's Codex, Claude Desktop (Windows)" }
+      jobs: { type: choice, options: [all, cli, cli-mac, apps], default: all, description: "cli: Claude Code and Codex CLIs (Windows, macOS); apps: VS Code, the ChatGPT app's Codex, Claude Desktop (Windows)" }
 env:
   HARYAI_FORMAT_KEY: "${{ secrets.HARYAI_FORMAT_KEY }}"
 jobs:
@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: { os: [windows-latest, macos-latest] }
+      matrix: { os: "${{ fromJSON(inputs.jobs == 'cli-mac' && '[\"macos-latest\"]' || '[\"windows-latest\",\"macos-latest\"]') }}" }
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
@@ -40,7 +40,7 @@ jobs:
         if: always()
         with: { name: "proxy-cli-${{ matrix.os }}", path: out }
   apps:
-    if: inputs.jobs != 'cli'
+    if: inputs.jobs == 'all' || inputs.jobs == 'apps'
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:

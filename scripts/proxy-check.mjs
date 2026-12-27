@@ -67,6 +67,17 @@ function systemProxy(on) {
     run("sudo", ["networksetup", `-set${kind}proxystate`, s, on ? "on" : "off"]);
   }
 }
+/** macOS with the virtual network card: Clash Verge Rev also points the
+ *  system's DNS at public servers (its set_dns.sh), or a resolver on the local
+ *  network answers outside the card and the domain rules never match. */
+function publicDns(on) {
+  if (WIN) return;
+  for (const s of run("networksetup", ["-listallnetworkservices"]).split("\n").slice(1).filter((s) => s && !s.startsWith("*"))) {
+    run("sudo", ["networksetup", "-setdnsservers", s, ...(on ? ["114.114.114.114", "223.5.5.5", "1.1.1.1"] : ["Empty"])]);
+  }
+  run("sudo", ["dscacheutil", "-flushcache"]);
+  try { run("sudo", ["killall", "-HUP", "mDNSResponder"]); } catch { /* restarts itself */ }
+}
 function envProxy(on) {
   const s = existsSync(CLAUDE) ? JSON.parse(readFileSync(CLAUDE, "utf8")) : {};
   s.env ??= {};
@@ -91,6 +102,7 @@ async function up(mode, core) {
   await sleep(mode === "tun" ? 12000 : 5000);
   if (mode === "sys") systemProxy(true);
   if (mode === "env") envProxy(true);
+  if (mode === "tun") publicDns(true);
   await sleep(2000);
   const code = mode === "tun" ? probe() : probe(["-x", PROXY]);
   await sleep(1000);
@@ -101,6 +113,7 @@ async function down() {
   const mode = existsSync(STATE) ? readFileSync(STATE, "utf8") : "";
   if (mode === "sys") systemProxy(false);
   if (mode === "env") envProxy(false);
+  if (mode === "tun") publicDns(false);
   try { WIN ? run("taskkill", ["/F", "/IM", "verge-mihomo.exe"]) : run("sudo", ["pkill", "-f", "verge-mihomo"]); } catch { /* not running */ }
   await sleep(4000);
 }
