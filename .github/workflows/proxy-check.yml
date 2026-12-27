@@ -1,0 +1,127 @@
+name: proxy-check
+# Which way of using Clash catches each app's traffic to HaryAI: the system
+# proxy, HTTPS_PROXY, or the virtual network card (TUN). For
+# /zh/docs/network; see scripts/proxy-check.mjs. Free: every request is on the
+# key without balance and is refused before a model runs.
+# Artifacts: out/ (results.txt, the core's logs, the apps' screenshots).
+on:
+  workflow_dispatch:
+    inputs:
+      jobs: { type: choice, options: [all, cli, apps], default: all, description: "cli: Claude Code and Codex CLIs (Windows, macOS); apps: VS Code, the ChatGPT app's Codex, Claude Desktop (Windows)" }
+env:
+  HARYAI_FORMAT_KEY: "${{ secrets.HARYAI_FORMAT_KEY }}"
+jobs:
+  cli:
+    if: inputs.jobs != 'apps'
+    runs-on: "${{ matrix.os }}"
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-latest, macos-latest] }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Clash's core and the two CLIs
+        env: { GH_TOKEN: "${{ github.token }}", MSYS_NO_PATHCONV: "1" }
+        run: bash scripts/proxy-check-core.sh & npm i -g @anthropic-ai/claude-code @openai/codex >/dev/null; wait; claude --version; codex --version; ls -la verge-mihomo*
+      - name: Each way in turn
+        run: |
+          core=$(ls verge-mihomo* | head -1)
+          for mode in none sys env tun; do
+            echo "::group::$mode"
+            node scripts/proxy-check.mjs up $mode "$core" && node scripts/proxy-check.mjs cli && node scripts/proxy-check.mjs report cli || echo "FAILED $mode" | tee -a out/proxy/results.txt
+            node scripts/proxy-check.mjs down
+            echo "::endgroup::"
+          done
+          cat out/proxy/results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "proxy-cli-${{ matrix.os }}", path: out }
+  apps:
+    if: inputs.jobs != 'cli'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [vscode, codex, claude]
+        mode: [sys, env, tun]
+        # Claude Desktop reads neither file env writes.
+        exclude: [{ app: claude, mode: env }]
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i playwright-core@1 && python -m pip install -q pillow
+      - name: Clash's core, CC Switch
+        env: { GH_TOKEN: "${{ github.token }}", MSYS_NO_PATHCONV: "1" }
+        run: |
+          bash scripts/proxy-check-core.sh &
+          gh release download -R farion1231/cc-switch -p '*-Windows-Portable.zip' -D dl
+          mkdir -p apps/ccswitch && 7z x -y -oapps/ccswitch dl/CC-Switch-*.zip >/dev/null
+          mkdir -p "$APPDATA/Claude" && echo '{}' > "$APPDATA/Claude/claude_desktop_config.json"
+          for hive in HKLM HKCU; do reg add "$hive\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v cc-switch.exe /t REG_SZ /d "--remote-debugging-port=9222" /f; done
+          wait
+      - name: Screen
+        if: matrix.app == 'claude'
+        shell: pwsh
+        run: try { Set-DisplayResolution -Width 1600 -Height 1200 -Force -ErrorAction Stop } catch { "$_" }
+      - name: Import, on the key without balance
+        env:
+          LINKS: "${{ matrix.app == 'vscode' && secrets.CLAUDE_LINKS || secrets.CCSWITCH_LINKS }}"
+          FLOW: "${{ matrix.app == 'vscode' && 'vscode' || 'route' }}"
+        run: |
+          # The links' key swapped for the one without balance; stop if any other key is left.
+          export CCSWITCH_LINKS=$(node -e '
+            const free = process.env.HARYAI_FORMAT_KEY, l = JSON.parse(process.env.LINKS);
+            for (const k in l) { if (typeof l[k] !== "string") continue; const u = new URL(l[k]); if (u.searchParams.get("apiKey")) u.searchParams.set("apiKey", free); l[k] = u.toString(); }
+            const other = (JSON.stringify(l).match(/sk-[A-Za-z0-9_-]+/g) ?? []).filter((k) => k !== free);
+            if (!free || other.length) { console.error("another key is left in the links"); process.exit(1); }
+            process.stdout.write(JSON.stringify(l));')
+          node scripts/ccswitch.mjs apps/ccswitch/cc-switch.exe en
+      - name: VS Code
+        if: matrix.app == 'vscode'
+        run: curl -fsSL -o vscode.zip "https://update.code.visualstudio.com/latest/win32-x64-archive/stable" && mkdir -p apps/vscode && 7z x -y -oapps/vscode vscode.zip >/dev/null
+      - name: ChatGPT
+        if: matrix.app == 'codex'
+        shell: pwsh
+        run: |
+          $base = 'https://persistent.oaistatic.com/codex-app-prod'
+          curl.exe -sSL -o ChatGPT.msix "$base/ChatGPT-x64.msix"
+          curl.exe -sSL -o ChatGPT-License.xml "$base/ChatGPT-License.xml"
+          try { Add-AppxPackage -Path .\ChatGPT.msix -ErrorAction Stop }
+          catch { "Add-AppxPackage: $_"; Add-AppxProvisionedPackage -Online -PackagePath .\ChatGPT.msix -LicensePath .\ChatGPT-License.xml -Regions all }
+      - name: Claude Desktop
+        if: matrix.app == 'claude'
+        shell: pwsh
+        run: |
+          curl.exe -sSL -A 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' -o Claude.msix 'https://claude.ai/api/desktop/win32/x64/msix/latest/redirect'
+          Add-AppxPackage -Path .\Claude.msix
+      - name: Clash on
+        run: node scripts/proxy-check.mjs up ${{ matrix.mode }} verge-mihomo.exe
+      - name: Open Claude Desktop
+        if: matrix.app == 'claude'
+        shell: pwsh
+        run: |
+          $app = Get-StartApps | Where-Object { $_.Name -match '^Claude' } | Select-Object -First 1
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          Start-Process "shell:AppsFolder\$($app.AppID)"
+      # The answer is a refusal (no balance), so the app's own script may call it a failure.
+      - name: One message
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          case ${{ matrix.app }} in
+            vscode) node scripts/vscode.mjs apps/vscode en ;;
+            codex) node scripts/codex.mjs en ;;
+            claude) node scripts/win/claude.mjs en ;;
+          esac
+      - name: What Clash saw
+        if: always()
+        run: node scripts/proxy-check.mjs report ${{ matrix.app }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "proxy-${{ matrix.app }}-${{ matrix.mode }}", path: out }
