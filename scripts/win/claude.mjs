@@ -21,6 +21,20 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 // default, Claude's own labels (Sonnet 5.5…) on the direct card (FLOW direct).
 const MODEL_RE = process.env.FLOW === "direct" ? /^(Claude )?(Opus|Sonnet|Haiku|Fable) \d/ : /^deepseek-/;
 
+// First-start questions (2026-12-27: "What kind of work do you do?", a role
+// to pick, then Continue), answered until the composer shows.
+for (let i = 0; i < 25; i++) {
+  const { lines } = read();
+  if (lines.some((l) => MODEL_RE.test(l.text))) break;
+  const on = (re) => lines.filter((l) => re.test(l.text)).pop();
+  const role = on(/^Select your role/);
+  const next = on(/^(Continue|Skip|Next|Get started|Not now|Done|继续|跳过)$/);
+  log("first start", lines.map((l) => l.text).join(" / ").slice(0, 260));
+  if (role) { click(role); await sleep(1200); key("{DOWN}{ENTER}"); await sleep(1200); }
+  if (next) click(next);
+  await sleep(2500);
+}
+
 // The workflow has opened Claude; the composer shows the routed model's name.
 const label = await find(MODEL_RE, { wait: 90000, last: true });
 log("ready", label.text);

@@ -157,16 +157,26 @@ try {
   if (process.env.MESSAGE_ON !== "0") {
     // The panel can redraw while it starts and drop what was typed: type
     // again until the box holds the message, then send.
+    const box = () => input.evaluate((el) => el.value ?? el.innerText).catch((e) => `unreadable: ${e.message.slice(0, 80)}`);
     for (let i = 0; i < 5; i++) {
       await input.click();
-      await page.keyboard.type(MESSAGE, { delay: 20 });
+      await input.pressSequentially(MESSAGE, { delay: 20 });
       await sleep(800);
-      if ((await input.evaluate((el) => el.value ?? el.innerText)).includes(MESSAGE)) break;
+      const now = await box();
+      log("box", JSON.stringify(now));
+      if (now.includes(MESSAGE)) break;
       await page.keyboard.press("Control+A");
       await page.keyboard.press("Delete");
       await sleep(1500);
     }
-    await page.keyboard.press("Enter");
+    await input.press("Enter");
+    await sleep(1500);
+    // Still in the box: Enter didn't send, so the arrow button.
+    if ((await box()).includes(MESSAGE)) {
+      log("Enter left it in the box; buttons", JSON.stringify(await frame.evaluate(() => [...document.querySelectorAll("button")].map((b) => b.title || b.ariaLabel || b.innerText.trim() || b.type))));
+      await frame.locator('button[type="submit"], button[aria-label*="Send" i], button[title*="Send" i]').filter({ visible: true }).last().click();
+    }
+    await look("sent");
     let last = "", same = 0;
     const busy = (t) => !t || /Starting Claude Code/.test(t);
     for (let i = 0; i < 40 && same < 3; i++) {

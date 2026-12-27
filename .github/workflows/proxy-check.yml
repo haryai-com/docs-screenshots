@@ -7,12 +7,12 @@ name: proxy-check
 on:
   workflow_dispatch:
     inputs:
-      jobs: { type: choice, options: [all, cli, cli-mac, apps], default: all, description: "cli: Claude Code and Codex CLIs (Windows, macOS); apps: VS Code, the ChatGPT app's Codex, Claude Desktop (Windows)" }
+      jobs: { type: choice, options: [all, cli, cli-mac, apps, vscode, claude, vscode-claude], default: all, description: "cli: Claude Code and Codex CLIs (Windows, macOS); apps: VS Code, the ChatGPT app's Codex, Claude Desktop (Windows)" }
 env:
   HARYAI_FORMAT_KEY: "${{ secrets.HARYAI_FORMAT_KEY }}"
 jobs:
   cli:
-    if: inputs.jobs != 'apps'
+    if: inputs.jobs == 'all' || startsWith(inputs.jobs, 'cli')
     runs-on: "${{ matrix.os }}"
     timeout-minutes: 25
     strategy:
@@ -40,13 +40,13 @@ jobs:
         if: always()
         with: { name: "proxy-cli-${{ matrix.os }}", path: out }
   apps:
-    if: inputs.jobs == 'all' || inputs.jobs == 'apps'
+    if: "!startsWith(inputs.jobs, 'cli')"
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        app: [vscode, codex, claude]
+        app: "${{ fromJSON(inputs.jobs == 'vscode' && '[\"vscode\"]' || inputs.jobs == 'claude' && '[\"claude\"]' || inputs.jobs == 'vscode-claude' && '[\"vscode\",\"claude\"]' || '[\"vscode\",\"codex\",\"claude\"]') }}"
         mode: [sys, env, tun]
         # Claude Desktop reads neither file env writes.
         exclude: [{ app: claude, mode: env }]
